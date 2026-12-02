@@ -27,8 +27,6 @@ window.CockpitMissionsDiag = {
     const activeId = res.active_mission_id || "--";
     const activeBadge = document.getElementById("activeMissionBadge");
     if (activeBadge) activeBadge.textContent = activeId;
-    const ovMission = document.getElementById("ovActiveMission");
-    if (ovMission) ovMission.textContent = activeId;
 
     const filterSel = document.getElementById("logMissionFilter");
     const missions = res.missions || [];
@@ -106,7 +104,7 @@ window.CockpitMissionsDiag = {
     const eventsHtml = (m.events || [])
       .slice(0, 60)
       .map(
-        (ev) => `<div class="event-row"><span class="mono text-muted">${app.escapeHtml(ev.timestamp)}</span> <span class="badge badge-info mono">${app.escapeHtml(ev.category)}</span> ${app.escapeHtml(ev.message)}</div>`
+        (ev) => `<div class="event-row"><span class="mono text-muted">${app.escapeHtml(ev.timestamp)}</span> <span class="badge badge-info mono">${app.escapeHtml(ev.category)}</span> <span>${app.escapeHtml(ev.message)}</span></div>`
       )
       .join("");
 
@@ -128,7 +126,7 @@ window.CockpitMissionsDiag = {
   },
 
   buildLogQueryParams() {
-    const params = new URLSearchParams({
+    return new URLSearchParams({
       search: document.getElementById("logSearchInput")?.value || "",
       category: document.getElementById("logCategoryFilter")?.value || "ALL",
       level: document.getElementById("logLevelFilter")?.value || "ALL",
@@ -136,7 +134,6 @@ window.CockpitMissionsDiag = {
       date_from: document.getElementById("logDateFrom")?.value || "",
       date_to: document.getElementById("logDateTo")?.value || "",
     });
-    return params;
   },
 
   async loadMissionLogs() {
@@ -188,6 +185,8 @@ window.CockpitMissionsDiag = {
     const hw = res.hardware || {};
     const sw = res.software || {};
     const sys = res.system || {};
+    const gpu = sys.gpu || {};
+    const storage = sys.storage || {};
     const det = sw.detection || {};
     const trk = sw.tracking || {};
 
@@ -215,7 +214,7 @@ window.CockpitMissionsDiag = {
     }
 
     setT("aiCompModelPath", det.model_path || "--");
-    setT("aiCompModelExists", sys.yolo_model_exists ? "YES" : det.model_loaded ? "YES" : "NO");
+    setT("aiCompModelExists", sw.yolo_model_exists || det.model_loaded ? "YES" : "NO");
     setT("aiCompModelLoaded", det.model_loaded ? "LOADED" : "NOT LOADED");
     setT("aiCompConf", String(det.confidence_threshold ?? "--"));
     setT("aiCompSkip", `Every ${det.frame_skip ?? 1} frame(s)`);
@@ -223,14 +222,14 @@ window.CockpitMissionsDiag = {
 
     setT("aiCompCpuName", sys.cpu_name || "--");
     setT("aiCompCpuPct", `${sys.cpu_percent ?? 0} %`);
-    setT("aiCompRam", `${sys.ram_used_gb ?? 0} / ${sys.ram_total_gb ?? 0} GB (${sys.ram_percent ?? 0}%)`);
-    setT("aiCompTorch", sys.torch_version || "Not installed");
-    setT("aiCompCuda", sys.cuda_available ? "YES (CUDA Ready)" : "NO (CPU Active)");
-    setT("aiCompGpuName", sys.gpu_name || "None detected");
+    setT("aiCompRam", `${sys.memory_used_gb ?? 0} / ${sys.memory_total_gb ?? 0} GB (${sys.memory_percent ?? 0}%)`);
+    setT("aiCompTorch", gpu.torch_version || "Not installed");
+    setT("aiCompCuda", gpu.cuda_available ? "YES (CUDA Ready)" : "NO (CPU Active)");
+    setT("aiCompGpuName", gpu.gpu_device_name || "None detected");
     const gpuStr =
-      sys.gpu_util_percent != null
-        ? `${sys.gpu_util_percent}% | ${sys.gpu_mem_used_mb ?? 0}/${sys.gpu_mem_total_mb ?? 0} MB`
-        : sys.cuda_available
+      gpu.gpu_util_percent != null
+        ? `${gpu.gpu_util_percent}% | ${gpu.gpu_mem_used_mb ?? 0}/${gpu.gpu_mem_total_mb ?? 0} MB`
+        : gpu.cuda_available
         ? "CUDA Active (nvidia-smi unavailable)"
         : "N/A";
     setT("aiCompGpuUtil", gpuStr);
@@ -267,25 +266,24 @@ window.CockpitMissionsDiag = {
     setT("diagComLocks", lockEntries.length ? lockEntries.join(", ") : "None");
 
     setT("diagPython", `${sw.python_version || "--"}`);
-    setT("diagDb", sys.db_ready ? `READY (${sys.db_size_kb ?? 0} KB)` : "UNAVAILABLE");
+    setT("diagDb", storage.db_ready ? `READY (${storage.db_size_kb ?? 0} KB)` : "UNAVAILABLE");
     setT("diagMission", sw.active_mission_id || "None");
     setT("diagDet", det.running ? `RUNNING (${det.device})` : det.model_loaded ? "READY" : "MODEL MISSING");
     setT("diagTrk", trk.running ? `RUNNING (${trk.tracker_mode})` : "IDLE");
 
     setT("diagCpuPct", `${sys.cpu_percent ?? 0} %`);
-    setT("diagRamPct", `${sys.ram_percent ?? 0}% (${sys.ram_used_gb ?? 0}/${sys.ram_total_gb ?? 0} GB)`);
-    setT("diagDiskPct", `${sys.disk_percent ?? 0}% (${sys.disk_free_gb ?? 0} GB free)`);
-    setT("diagCaptures", `${sys.captures_count ?? 0} files (${sys.captures_size_mb ?? 0} MB)`);
+    setT("diagRamPct", `${sys.memory_percent ?? 0}% (${sys.memory_used_gb ?? 0}/${sys.memory_total_gb ?? 0} GB)`);
+    setT("diagDiskPct", `${storage.disk_percent ?? 0}% (${storage.disk_free_gb ?? 0} GB free)`);
+    setT("diagCaptures", `${storage.captures_count ?? 0} files (${storage.captures_size_mb ?? 0} MB)`);
 
     const setBar = (id, pct) => {
       const el = document.getElementById(id);
       if (el) el.style.width = `${Math.max(0, Math.min(100, Number(pct || 0)))}%`;
     };
     setBar("diagCpuBar", sys.cpu_percent);
-    setBar("diagRamBar", sys.ram_percent);
-    setBar("diagDiskBar", sys.disk_percent);
+    setBar("diagRamBar", sys.memory_percent);
+    setBar("diagDiskBar", storage.disk_percent);
 
-    // Issues table
     const ibody = document.getElementById("diagIssuesBody");
     if (ibody) {
       if (!issues.length) {
@@ -304,7 +302,6 @@ window.CockpitMissionsDiag = {
       }
     }
 
-    // Device Manager COM Ports & Exclusive Locks table
     const pbody = document.getElementById("dmPortsTableBody");
     if (pbody) {
       const ports = hw.com_ports || [];

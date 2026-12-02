@@ -1,4 +1,4 @@
-/* COCKPIT Flight Telemetry, Bounded Real-Time Charting, and PFD Instruments */
+/* COCKPIT Flight Telemetry, Bounded Real-Time Charting, and Avionics Instruments */
 
 window.CockpitTelemetry = {
   maxPoints: 60,
@@ -13,9 +13,17 @@ window.CockpitTelemetry = {
     gz: { min: null, max: null },
   },
 
-  makeChart(canvasId, datasets) {
+  makeChart(canvasId, datasets, fixedRange = false) {
     const ctx = document.getElementById(canvasId);
     if (!ctx || !window.Chart) return null;
+    const yScale = {
+      grid: { color: "rgba(22, 70, 107, 0.45)" },
+      ticks: { color: "#8EA9C4", font: { family: "JetBrains Mono", size: 10 } },
+    };
+    if (fixedRange) {
+      yScale.suggestedMin = -30;
+      yScale.suggestedMax = 30;
+    }
     return new Chart(ctx, {
       type: "line",
       data: {
@@ -24,9 +32,10 @@ window.CockpitTelemetry = {
           label: ds.label,
           data: [],
           borderColor: ds.color,
-          borderWidth: 1.8,
+          backgroundColor: ds.bg || "transparent",
+          borderWidth: 1.9,
           pointRadius: 0,
-          tension: 0.2,
+          tension: 0.24,
         })),
       },
       options: {
@@ -34,15 +43,15 @@ window.CockpitTelemetry = {
         maintainAspectRatio: false,
         animation: false,
         scales: {
-          x: { display: false },
-          y: {
-            grid: { color: "rgba(38, 55, 75, 0.55)" },
-            ticks: { color: "#91A4BC", font: { family: "JetBrains Mono", size: 10 } },
+          x: {
+            ticks: { color: "#8EA9C4", maxTicksLimit: 6, font: { family: "JetBrains Mono", size: 9.5 } },
+            grid: { color: "rgba(22, 70, 107, 0.28)" },
           },
+          y: yScale,
         },
         plugins: {
           legend: {
-            labels: { color: "#EAF2FC", boxWidth: 11, font: { size: 11 } },
+            labels: { color: "#EAF4FF", boxWidth: 11, font: { size: 11 } },
           },
         },
       },
@@ -50,23 +59,27 @@ window.CockpitTelemetry = {
   },
 
   initCharts() {
-    this.charts.ovAttitude = this.makeChart("ovChartAttitude", [
-      { label: "Pitch", color: "#19A8FF" },
-      { label: "Roll", color: "#16C784" },
-    ]);
+    this.charts.ovAttitude = this.makeChart(
+      "ovChartAttitude",
+      [
+        { label: "Pitch (°)", color: "#00BFFF" },
+        { label: "Roll (°)", color: "#00E59B" },
+      ],
+      true
+    );
     this.charts.accel = this.makeChart("chartAccel", [
-      { label: "AX", color: "#19A8FF" },
-      { label: "AY", color: "#16C784" },
+      { label: "AX", color: "#00BFFF" },
+      { label: "AY", color: "#00E59B" },
       { label: "AZ", color: "#FFB547" },
     ]);
     this.charts.gyro = this.makeChart("chartGyro", [
-      { label: "GX", color: "#19A8FF" },
+      { label: "GX", color: "#00BFFF" },
       { label: "GY", color: "#A78BFA" },
       { label: "GZ", color: "#FF5265" },
     ]);
     this.charts.orient = this.makeChart("chartOrientation", [
-      { label: "Pitch (°)", color: "#19A8FF" },
-      { label: "Roll (°)", color: "#16C784" },
+      { label: "Pitch (°)", color: "#00BFFF" },
+      { label: "Roll (°)", color: "#00E59B" },
     ]);
   },
 
@@ -91,8 +104,12 @@ window.CockpitTelemetry = {
     Object.keys(this.stats).forEach((k) => {
       this.stats[k] = { min: null, max: null };
     });
-    ["statPitchCur", "statPitchMin", "statPitchMax", "statRollCur", "statRollMin", "statRollMax",
-     "statAccCur", "statAccMin", "statAccMax", "statGzCur", "statGzMin", "statGzMax"].forEach((id) => {
+    [
+      "statPitchCur", "statPitchMin", "statPitchMax",
+      "statRollCur", "statRollMin", "statRollMax",
+      "statAccCur", "statAccMin", "statAccMax",
+      "statGzCur", "statGzMin", "statGzMax",
+    ].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.textContent = "--";
     });
@@ -144,87 +161,114 @@ window.CockpitTelemetry = {
     if (modeDot) modeDot.className = isDemo ? "dot dot-warn" : "dot dot-success";
     if (demoBtnLabel) demoBtnLabel.textContent = isDemo ? "Disable Demo Mode" : "Enable Demo Mode";
 
-    // Topbar Main ESP32 + MPU6050 pills
-    const topEsp = document.getElementById("topEsp32Status");
-    const dotEsp = document.getElementById("dotEsp32");
-    const topMpu = document.getElementById("topMpuStatus");
-    const dotMpu = document.getElementById("dotMpu");
     const usbConnected = Boolean(activeSerial?.connected);
+    const rateHz = Number(state.rate_hz || 0);
+    const pktCount = Number(state.packet_count || 0);
+    const badCount = Number(state.invalid_count || 0);
+    const lastTs = state.last_packet_ts || "--";
+    const lastShortTime = lastTs.includes("T") ? lastTs.split("T")[1]?.slice(0, 12) : lastTs;
+    const sourceLabel = state.source_ip || (mode === "USB_SERIAL" ? `USB:${activeSerial?.port || "--"}` : "UDP");
+    const errMsg = state.last_error || "";
 
-    if (topEsp && dotEsp) {
+    // Topbar Pill 2: ESP32 (USB)
+    const topEsp = document.getElementById("topEsp32Status");
+    const pillEsp = document.getElementById("pillEsp32");
+    if (topEsp) {
       if (isDemo) {
         topEsp.textContent = "DEMO";
-        dotEsp.className = "dot dot-warn";
+        topEsp.className = "top-pill-val mono warn";
       } else if (mode === "USB_SERIAL") {
-        topEsp.textContent = usbConnected ? `CONNECTED (${activeSerial.port})` : "DISCONNECTED";
-        dotEsp.className = usbConnected ? "dot dot-success" : "dot dot-critical";
+        topEsp.textContent = usbConnected ? "CONNECTED" : "DISCONNECTED";
+        topEsp.className = usbConnected ? "top-pill-val mono ok" : "top-pill-val mono err";
+        pillEsp?.classList.toggle("is-online", usbConnected);
+        pillEsp?.classList.toggle("is-error", !usbConnected);
       } else {
-        topEsp.textContent = status === "CONNECTED" ? "UDP CONNECTED" : status;
-        dotEsp.className = status === "CONNECTED" ? "dot dot-success" : "dot dot-warn";
+        const udpOk = status === "CONNECTED";
+        topEsp.textContent = udpOk ? "UDP ONLINE" : status;
+        topEsp.className = udpOk ? "top-pill-val mono ok" : "top-pill-val mono warn";
+        pillEsp?.classList.toggle("is-online", udpOk);
       }
     }
 
-    if (topMpu && dotMpu) {
+    // Topbar Pill 3: MPU6050
+    const topMpu = document.getElementById("topMpuStatus");
+    const pillMpu = document.getElementById("pillMpu");
+    if (topMpu) {
       topMpu.textContent = mpuStatus;
-      dotMpu.className =
-        mpuStatus === "ONLINE"
-          ? "dot dot-success"
-          : mpuStatus === "BAD_PACKET" || mpuStatus === "SENSOR_ERROR" || mpuStatus === "TIMEOUT" || mpuStatus === "DISCONNECTED"
-          ? "dot dot-critical"
-          : mpuStatus === "DEMO_MODE"
-          ? "dot dot-warn"
-          : "dot dot-muted";
+      const isOk = mpuStatus === "ONLINE";
+      const isErr = mpuStatus === "BAD_PACKET" || mpuStatus === "SENSOR_ERROR" || mpuStatus === "TIMEOUT";
+      topMpu.className = isOk
+        ? "top-pill-val mono ok"
+        : isErr
+        ? "top-pill-val mono err"
+        : "top-pill-val mono warn";
+      pillMpu?.classList.toggle("is-online", isOk);
+      pillMpu?.classList.toggle("is-error", isErr);
     }
 
-    // Overview KPIs
     const setText = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
     };
 
-    const rateHz = Number(state.rate_hz || 0);
-    const pktCount = Number(state.packet_count || 0);
-    const badCount = Number(state.invalid_count || 0);
-    const lastTs = state.last_packet_ts || "--";
-    const sourceLabel = state.source_ip || (mode === "USB_SERIAL" ? `USB:${activeSerial?.port || "--"}` : "UDP");
-    const errMsg = state.last_error || "";
+    // Overview Row 1 Summary Cells: Flight Controller, MPU6050, Telemetry Rate
+    const sumFc = document.getElementById("sumFcStatus");
+    if (sumFc) {
+      if (isDemo) {
+        sumFc.textContent = "Demo Mode";
+        sumFc.className = "summary-value mono text-warning";
+      } else if (mode === "USB_SERIAL") {
+        sumFc.textContent = usbConnected ? `Connected (${activeSerial.port})` : "Disconnected";
+        sumFc.className = usbConnected ? "summary-value mono text-success" : "summary-value mono text-critical";
+      } else {
+        sumFc.textContent = status === "CONNECTED" ? "Connected (UDP)" : "UDP Waiting";
+        sumFc.className = status === "CONNECTED" ? "summary-value mono text-success" : "summary-value mono text-warning";
+      }
+    }
+
+    const sumMpu = document.getElementById("sumMpuStatus");
+    if (sumMpu) {
+      sumMpu.textContent = `${mpuStatus} | ${rateHz.toFixed(1)} Hz`;
+      sumMpu.className =
+        mpuStatus === "ONLINE"
+          ? "summary-value mono text-success"
+          : mpuStatus === "BAD_PACKET" || mpuStatus === "SENSOR_ERROR"
+          ? "summary-value mono text-critical"
+          : "summary-value mono text-warning";
+    }
+    setText("sumTelRate", `${rateHz.toFixed(1)} packets/s`);
+
+    // Overview Row 3 Telemetry Info & Device Status
+    setText("ovLastPacket", lastShortTime);
+    setText("ovPktCountVal", pktCount.toLocaleString());
+    setText("ovFreqVal", `${rateHz.toFixed(1)} Hz`);
+    setText(
+      "ovDevEspMeta",
+      mode === "USB_SERIAL"
+        ? `USB Serial | ${activeSerial?.port || "PORT --"} | ${activeSerial?.baudrate || 115200} bps`
+        : `Wi-Fi UDP | Port 4210`
+    );
 
     const ovEspState = document.getElementById("ovEspLinkState");
     if (ovEspState) {
       ovEspState.textContent = isDemo ? "DEMO" : mode === "USB_SERIAL" ? (usbConnected ? "CONNECTED" : "DISCONNECTED") : status;
       ovEspState.className = usbConnected || status === "CONNECTED" ? "badge badge-success mono" : "badge badge-critical mono";
     }
-    setText("ovEspPortLabel", mode === "USB_SERIAL" ? `PORT ${activeSerial?.port || "--"}` : "UDP :4210");
-    setText("ovEspModeLabel", `${mode} @ ${activeSerial?.baudrate || 115200}`);
 
-    const ovMpuBadge = document.getElementById("ovMpuBadge");
-    if (ovMpuBadge) {
-      ovMpuBadge.textContent = mpuStatus;
-      ovMpuBadge.className = this.badgeClassForMpu(mpuStatus);
-    }
-    setText("ovRateHz", `${rateHz.toFixed(1)} Hz`);
-    setText("ovPacketCounter", `Packets: ${pktCount} | Bad: ${badCount}`);
-    setText("ovLastPacket", lastTs);
-
-    // Telemetry toolbar & Device Manager telemetry card
-    const telBadge = document.getElementById("telMpuBadge");
-    if (telBadge) {
-      telBadge.textContent = mpuStatus;
-      telBadge.className = this.badgeClassForMpu(mpuStatus);
-    }
-    const pfdBadge = document.getElementById("pfdStatusBadge");
-    if (pfdBadge) {
-      pfdBadge.textContent = mpuStatus;
-      pfdBadge.className = this.badgeClassForMpu(mpuStatus);
-    }
+    // Telemetry & PFD badges + Device Manager Device 01
+    ["telMpuBadge", "pfdStatusBadge"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = mpuStatus;
+      el.className = this.badgeClassForMpu(mpuStatus);
+    });
     setText("telSourceBadge", `SOURCE: ${sourceLabel}`);
     setText("telRateVal", rateHz.toFixed(1));
     setText("telCountVal", String(pktCount));
     setText("telBadCountVal", String(badCount));
-    setText("telLastTimeVal", lastTs);
+    setText("telLastTimeVal", lastShortTime);
     setText("instRateHz", `${rateHz.toFixed(1)} Hz`);
 
-    // Device Manager Device 01 box
     const dmBadge = document.getElementById("dmEspConnBadge");
     if (dmBadge) {
       const connLabel = mode === "USB_SERIAL" ? (usbConnected ? `CONNECTED (${activeSerial?.port})` : "DISCONNECTED") : status;
@@ -234,7 +278,7 @@ window.CockpitTelemetry = {
     setText("dmEspPort", activeSerial?.port || "--");
     setText("dmMpuStatus", mpuStatus);
     setText("dmEspRate", `${rateHz.toFixed(1)} Hz (${pktCount} pkts)`);
-    setText("dmEspLastPkt", lastTs);
+    setText("dmEspLastPkt", lastShortTime);
     setText("dmEspLastErr", errMsg || activeSerial?.last_error || "None");
 
     const telErr = document.getElementById("telErrorNotice");
@@ -248,7 +292,6 @@ window.CockpitTelemetry = {
       }
     }
 
-    // Calibration offsets on PFD
     const cal = state.calibration || {};
     setText(
       "pfdCalOffsets",
@@ -258,8 +301,10 @@ window.CockpitTelemetry = {
     const d = state.data;
     if (!d) {
       ["ovPitch", "ovRoll", "instPitch", "instRoll"].forEach((id) => setText(id, "--°"));
-      ["ovGz", "ovGzCol", "instYawRate", "instGx", "instGy"].forEach((id) => setText(id, "-- °/s"));
-      ["ovAx", "ovAy", "ovAz", "telAx", "telAy", "telAz", "telGx", "telGy", "telGz"].forEach((id) => setText(id, "--"));
+      ["instYawRate", "instGx", "instGy"].forEach((id) => setText(id, "-- °/s"));
+      ["ovAx", "ovAy", "ovAz", "ovGx", "ovGy", "ovGzCol", "telAx", "telAy", "telAz", "telGx", "telGy", "telGz"].forEach((id) =>
+        setText(id, "--")
+      );
       setText("telGLoad", "-- g");
       setText("instGLoad", "-- g");
       setText("telPitchRoll", "-- / --");
@@ -269,60 +314,61 @@ window.CockpitTelemetry = {
       return;
     }
 
-    const fmt = (v, u = "") => (v == null ? "--" : `${Number(v).toFixed(2)}${u}`);
+    const fmtSigned = (v, unit = "") => {
+      if (v == null) return "--";
+      const n = Number(v);
+      return `${n >= 0 ? "+" : ""}${n.toFixed(2)}${unit}`;
+    };
     const gMag = Math.sqrt(d.ax * d.ax + d.ay * d.ay + d.az * d.az);
     const gLoad = gMag / 9.81;
 
-    setText("ovPitch", fmt(d.pitch, "°"));
-    setText("ovRoll", fmt(d.roll, "°"));
-    setText("ovGz", fmt(d.gz, " °/s"));
-    setText("ovAx", fmt(d.ax));
-    setText("ovAy", fmt(d.ay));
-    setText("ovAz", fmt(d.az));
-    setText("ovGx", fmt(d.gx));
-    setText("ovGy", fmt(d.gy));
-    setText("ovGzCol", fmt(d.gz));
+    setText("ovPitch", fmtSigned(d.pitch, "°"));
+    setText("ovRoll", fmtSigned(d.roll, "°"));
+    setText("ovAx", fmtSigned(d.ax));
+    setText("ovAy", fmtSigned(d.ay));
+    setText("ovAz", fmtSigned(d.az));
+    setText("ovGx", fmtSigned(d.gx));
+    setText("ovGy", fmtSigned(d.gy));
+    setText("ovGzCol", fmtSigned(d.gz));
 
-    setText("telAx", fmt(d.ax));
-    setText("telAy", fmt(d.ay));
-    setText("telAz", fmt(d.az));
-    setText("telGx", fmt(d.gx));
-    setText("telGy", fmt(d.gy));
-    setText("telGz", fmt(d.gz));
+    setText("telAx", fmtSigned(d.ax));
+    setText("telAy", fmtSigned(d.ay));
+    setText("telAz", fmtSigned(d.az));
+    setText("telGx", fmtSigned(d.gx));
+    setText("telGy", fmtSigned(d.gy));
+    setText("telGz", fmtSigned(d.gz));
     setText("telGLoad", `${gLoad.toFixed(2)} g`);
     setText("telPitchRoll", `${Number(d.pitch).toFixed(1)}° / ${Number(d.roll).toFixed(1)}°`);
 
-    // Flight Instruments PFD
-    setText("instPitch", fmt(d.pitch, "°"));
-    setText("instRoll", fmt(d.roll, "°"));
-    setText("instYawRate", fmt(d.gz, " °/s"));
-    setText("instGx", fmt(d.gx, " °/s"));
-    setText("instGy", fmt(d.gy, " °/s"));
+    // Full Flight Instruments PFD
+    setText("instPitch", fmtSigned(d.pitch, "°"));
+    setText("instRoll", fmtSigned(d.roll, "°"));
+    setText("instYawRate", fmtSigned(d.gz, " °/s"));
+    setText("instGx", fmtSigned(d.gx, " °/s"));
+    setText("instGy", fmtSigned(d.gy, " °/s"));
     setText("instGLoad", `${gLoad.toFixed(2)} g`);
     setText("pfdPitchPill", `PITCH ${Number(d.pitch).toFixed(1)}°`);
     setText("pfdRollPill", `ROLL ${Number(d.roll).toFixed(1)}°`);
     setText("pfdBankBadge", `BANK ${Number(d.roll).toFixed(1)}°`);
 
-    // Update Horizons cleanly
+    // Animate both Overview circular horizon & Flight Instruments bezel
     const pitchClamped = Math.max(-45, Math.min(45, Number(d.pitch)));
     const rollDeg = Number(d.roll);
     const ovDisc = document.getElementById("ovHorizonDisc");
     if (ovDisc) {
-      ovDisc.style.transform = `rotate(${-rollDeg}deg) translateY(${pitchClamped * 1.15}px)`;
+      ovDisc.style.transform = `rotate(${-rollDeg}deg) translateY(${pitchClamped * 1.4}px)`;
     }
     const pfdWorld = document.getElementById("pfdWorld");
     if (pfdWorld) {
       pfdWorld.style.transform = `rotate(${-rollDeg}deg) translateY(${pitchClamped * 3.0}px)`;
     }
 
-    // Channel stats
     this.updateStat("pitch", d.pitch, "statPitchCur", "statPitchMin", "statPitchMax");
     this.updateStat("roll", d.roll, "statRollCur", "statRollMin", "statRollMax");
     this.updateStat("acc", gMag, "statAccCur", "statAccMin", "statAccMax");
     this.updateStat("gz", d.gz, "statGzCur", "statGzMin", "statGzMax");
 
-    // Push chart points
-    const tsLabel = state.last_packet_ts ? state.last_packet_ts.split("T")[1]?.slice(0, 8) || state.last_packet_ts : "";
+    const tsLabel = lastShortTime ? lastShortTime.slice(0, 8) : new Date().toLocaleTimeString([], { hour12: false });
     this.pushPoint(this.charts.ovAttitude, tsLabel, [d.pitch, d.roll]);
     this.pushPoint(this.charts.accel, tsLabel, [d.ax, d.ay, d.az]);
     this.pushPoint(this.charts.gyro, tsLabel, [d.gx, d.gy, d.gz]);

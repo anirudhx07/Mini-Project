@@ -13,15 +13,21 @@ window.CockpitDetection = {
     }
 
     const ovBadge = document.getElementById("ovAiBadge");
+    const ovModel = document.getElementById("ovAiModelPath");
     const ovDev = document.getElementById("ovAiDevice");
-    const ovInf = document.getElementById("ovAiInf");
-    if (ovBadge && !window.CockpitTracking?.lastRunning) {
-      ovBadge.textContent = running ? "PROCESSING" : det.model_loaded ? "IDLE" : "NO MODEL";
-      ovBadge.className = running ? "badge badge-success mono" : "badge badge-muted mono";
+    const ovInf = document.getElementById("ovAiInfFps");
+    const trkActive = Boolean(window.CockpitTracking?.lastRunning);
+    if (ovBadge && !trkActive) {
+      ovBadge.textContent = running ? "PROCESSING" : det.error ? "ERROR" : "IDLE";
+      ovBadge.className = running ? "badge badge-success mono" : det.error ? "badge badge-critical mono" : "badge badge-muted mono";
     }
-    if (ovDev) ovDev.textContent = det.device || "--";
-    if (ovInf && running) {
-      ovInf.innerHTML = `Inference: ${det.inference_ms || 0} ms | Targets: <span id="ovAiCount">${det.detection_count || 0}</span>`;
+    if (ovModel) ovModel.textContent = det.model_path || "--";
+    if (ovDev) {
+      const devStr = det.device === "CPU" ? "CPU (Fallback)" : det.device || "--";
+      ovDev.textContent = devStr;
+    }
+    if (ovInf) {
+      ovInf.textContent = running ? `${det.fps || 0} FPS (${det.inference_ms || 0} ms)` : "--";
     }
 
     document.getElementById("detDeviceBadge") && (document.getElementById("detDeviceBadge").textContent = `DEVICE: ${det.device || "--"}`);
@@ -61,7 +67,7 @@ window.CockpitDetection = {
     }
 
     this.renderDetections(det.detections || []);
-    window.CockpitApp?.updateTopAiPill();
+    window.CockpitApp?.updateTopAiPill(det, null);
   },
 
   renderDetections(items) {

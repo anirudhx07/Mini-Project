@@ -3,6 +3,7 @@
 window.CockpitCamera = {
   streaming: false,
   activeStreamUrl: "",
+  lastCamState: null,
 
   appendCamSerialLine(line) {
     const box = document.getElementById("camSerialConsoleBox");
@@ -22,14 +23,22 @@ window.CockpitCamera = {
   applyCamSerialStatus(camSerial) {
     if (!camSerial) return;
     const usbConn = Boolean(camSerial.connected);
+
+    // Topbar Pill 4: CAM USB
     const topUsb = document.getElementById("topCamUsbStatus");
-    const dotUsb = document.getElementById("dotCamUsb");
-    if (topUsb && dotUsb) {
-      topUsb.textContent = usbConn ? `CONNECTED (${camSerial.port})` : "DISCONNECTED";
-      dotUsb.className = usbConn ? "dot dot-success" : "dot dot-muted";
+    const pillCamUsb = document.getElementById("pillCamUsb");
+    if (topUsb) {
+      topUsb.textContent = usbConn ? "CONNECTED" : "DISCONNECTED";
+      topUsb.className = usbConn ? "top-pill-val mono ok" : "top-pill-val mono muted";
+      pillCamUsb?.classList.toggle("is-online", usbConn);
     }
-    const ovUsb = document.getElementById("ovCamUsb");
-    if (ovUsb) ovUsb.textContent = usbConn ? `CONNECTED (${camSerial.port})` : "DISCONNECTED";
+
+    // Overview Summary Strip Cell 3: ESP32-CAM USB
+    const sumCamUsb = document.getElementById("sumCamUsb");
+    if (sumCamUsb) {
+      sumCamUsb.textContent = usbConn ? `USB: ${camSerial.port}` : "USB: Disconnected";
+      sumCamUsb.className = usbConn ? "summary-value mono text-success" : "summary-value mono";
+    }
 
     const badge = document.getElementById("camSerialConnBadge");
     if (badge) {
@@ -46,36 +55,78 @@ window.CockpitCamera = {
   applyStatus(cam, camSerial = null) {
     if (camSerial) this.applyCamSerialStatus(camSerial);
     if (!cam) return;
+    this.lastCamState = cam;
 
     const running = Boolean(cam.running);
     const status = cam.status || "DISCONNECTED";
     const isStreaming = status === "STREAMING" || status === "CONNECTED";
+    const pillLabel = running ? status : status === "ERROR" || status === "UNAVAILABLE" ? status : "STOPPED";
 
-    // Topbar Camera pill
+    // Topbar Pill 5: CAM STREAM
     const topCam = document.getElementById("topCamStatus");
-    const dotCam = document.getElementById("dotCamera");
-    if (topCam && dotCam) {
-      topCam.textContent = running ? status : status === "ERROR" || status === "UNAVAILABLE" ? status : "STOPPED";
-      if (isStreaming) dotCam.className = "dot dot-success";
-      else if (status === "CONNECTING" || status === "RECONNECTING") dotCam.className = "dot dot-warn";
-      else if (status === "ERROR" || status === "UNAVAILABLE") dotCam.className = "dot dot-critical";
-      else dotCam.className = "dot dot-muted";
+    const pillCam = document.getElementById("pillCamera");
+    if (topCam) {
+      topCam.textContent = pillLabel;
+      topCam.className = isStreaming
+        ? "top-pill-val mono ok"
+        : status === "CONNECTING" || status === "RECONNECTING"
+        ? "top-pill-val mono warn"
+        : status === "ERROR" || status === "UNAVAILABLE"
+        ? "top-pill-val mono err"
+        : "top-pill-val mono muted";
+      pillCam?.classList.toggle("is-online", isStreaming);
+      pillCam?.classList.toggle("is-error", status === "ERROR" || status === "UNAVAILABLE");
     }
 
-    // Overview KPI
-    const ovStatus = document.getElementById("ovCamStatus");
-    const ovFps = document.getElementById("ovCamFps");
-    if (ovStatus) {
-      ovStatus.textContent = running ? status : status === "ERROR" ? "ERROR" : "STOPPED";
-      ovStatus.className = isStreaming ? "badge badge-success mono" : status === "ERROR" ? "badge badge-critical mono" : "badge badge-muted mono";
+    // Overview Row 1 Summary Cell 4: Camera Stream
+    const sumCamStream = document.getElementById("sumCamStream");
+    if (sumCamStream) {
+      const resLabel = cam.resolution && cam.resolution !== "Unknown" ? cam.resolution : "Active";
+      sumCamStream.textContent = isStreaming ? `Streaming (${resLabel})` : running ? status : "Offline";
+      sumCamStream.className = isStreaming
+        ? "summary-value mono text-success"
+        : status === "ERROR"
+        ? "summary-value mono text-critical"
+        : "summary-value mono";
     }
+
+    // Overview Row 2 Live Camera Preview header + toggle button
+    const ovStatus = document.getElementById("ovCamStatus");
+    const ovDot = document.getElementById("ovCamLiveDot");
+    const ovLiveBadge = document.getElementById("ovCamLiveBadge");
+    if (ovStatus && ovDot && ovLiveBadge) {
+      ovStatus.textContent = isStreaming ? "LIVE" : running ? status : "OFFLINE";
+      ovDot.className = isStreaming ? "dot dot-success" : status === "ERROR" ? "dot dot-critical" : "dot dot-muted";
+      ovLiveBadge.className = isStreaming ? "badge badge-success mono" : status === "ERROR" ? "badge badge-critical mono" : "badge badge-muted mono";
+    }
+    const ovFps = document.getElementById("ovCamFps");
     if (ovFps) ovFps.textContent = `${cam.actual_fps || 0} FPS`;
 
-    // Settings & Device Manager badges
-    ["setCamStreamBadge", "dmCamStreamBadge", "camStateBadge"].forEach((id) => {
+    const toggleBtn = document.getElementById("btnOvCamToggle");
+    const toggleLbl = document.getElementById("ovCamToggleLabel");
+    if (toggleBtn && toggleLbl) {
+      if (running) {
+        toggleBtn.className = "btn btn-danger";
+        toggleLbl.textContent = "Stop Stream";
+      } else {
+        toggleBtn.className = "btn btn-primary";
+        toggleLbl.textContent = "Start Stream";
+      }
+    }
+
+    // Overview Row 3 Device Status card for ESP32-CAM
+    const ovDevCamMeta = document.getElementById("ovDevCamMeta");
+    if (ovDevCamMeta) {
+      const usbTag = camSerial?.connected ? camSerial.port : "--";
+      const netTag = cam.source_type === "esp32cam" ? `${cam.camera_ip || "--"}:${cam.stream_port || 81}` : `Webcam #${cam.camera_index}`;
+      ovDevCamMeta.textContent = `USB: ${usbTag} | Wi-Fi: ${netTag}`;
+    }
+
+    // Settings, Device Manager, Camera Feed badges
+    ["setCamStreamBadge", "dmCamStreamBadge", "camStateBadge", "ovDevCamBadge"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.textContent = running ? status : status === "ERROR" ? "ERROR" : "STOPPED";
+      el.textContent = pillLabel;
       el.className = isStreaming
         ? "badge badge-success mono"
         : status === "CONNECTING" || status === "RECONNECTING"
@@ -260,13 +311,23 @@ window.CockpitCamera = {
   bindControls() {
     const app = window.CockpitApp;
     document.getElementById("btnCamStart")?.addEventListener("click", () => this.startCamera());
-    document.getElementById("btnOvCamStart")?.addEventListener("click", () => this.startCamera());
     document.getElementById("btnCamStop")?.addEventListener("click", () => this.stopCamera());
-    document.getElementById("btnOvCamStop")?.addEventListener("click", () => this.stopCamera());
     document.getElementById("btnCamCapture")?.addEventListener("click", () => this.captureSnapshot());
     document.getElementById("btnOvCamSnap")?.addEventListener("click", () => this.captureSnapshot());
     document.getElementById("btnRefreshGallery")?.addEventListener("click", () => this.loadGallery());
     document.getElementById("btnProbeCamSensor")?.addEventListener("click", () => this.probeSensorCapabilities());
+
+    document.getElementById("btnOvCamToggle")?.addEventListener("click", () => {
+      if (this.lastCamState?.running) this.stopCamera();
+      else this.startCamera();
+    });
+
+    const openOvFs = () => {
+      const vp = document.getElementById("ovCamViewport");
+      if (vp?.requestFullscreen) vp.requestFullscreen().catch(() => {});
+    };
+    document.getElementById("btnOvCamFs")?.addEventListener("click", openOvFs);
+    document.getElementById("btnOvCamOverlayFs")?.addEventListener("click", openOvFs);
 
     document.getElementById("btnCamReconnect")?.addEventListener("click", async () => {
       await this.stopCamera();

@@ -1,138 +1,328 @@
-<!-- PAGE 1: OPERATIONAL OVERVIEW -->
+<!-- PAGE 1: OPERATIONAL OVERVIEW (MASTER REFERENCE DESIGN) -->
 <section class="view-section active" id="view-overview">
-  <!-- Row 1: Quick Status Summary Cards -->
-  <div class="grid-4">
-    <div class="kpi-card">
-      <div class="kpi-head">
-        <span>Main ESP32 Link</span>
-        <span class="badge badge-muted mono" id="ovEspLinkState">DISCONNECTED</span>
-      </div>
-      <div class="kpi-main mono" id="ovEspPortLabel">PORT --</div>
-      <div class="kpi-sub mono" id="ovEspModeLabel">USB_SERIAL @ 115200</div>
+  <!-- Hero Title Row with Quadcopter Illustration -->
+  <div class="ov-hero-header">
+    <div>
+      <h1 class="ov-hero-title">Operational Overview</h1>
+      <p class="ov-hero-sub">Real-time status, flight telemetry and live camera from connected devices</p>
     </div>
-
-    <div class="kpi-card">
-      <div class="kpi-head">
-        <span>MPU6050 Sensor</span>
-        <span class="badge badge-muted mono" id="ovMpuBadge">WAITING</span>
-      </div>
-      <div class="kpi-main mono" id="ovRateHz">0.0 Hz</div>
-      <div class="kpi-sub mono" id="ovPacketCounter">Packets: 0 | Bad: 0</div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-head">
-        <span>ESP32-CAM Stream</span>
-        <span class="badge badge-muted mono" id="ovCamStatus">STOPPED</span>
-      </div>
-      <div class="kpi-main mono" id="ovCamFps">0.0 FPS</div>
-      <div class="kpi-sub mono" id="ovCamSub">CAM USB: <span id="ovCamUsb">DISCONNECTED</span></div>
-    </div>
-
-    <div class="kpi-card">
-      <div class="kpi-head">
-        <span>AI Vision Engine</span>
-        <span class="badge badge-muted mono" id="ovAiBadge">IDLE</span>
-      </div>
-      <div class="kpi-main mono" id="ovAiDevice">--</div>
-      <div class="kpi-sub mono" id="ovAiInf">Inference: -- ms | Targets: <span id="ovAiCount">0</span></div>
+    <div class="ov-hero-drone" aria-hidden="true">
+      <svg width="110" height="44" viewBox="0 0 110 44" fill="none">
+        <line x1="18" y1="14" x2="92" y2="14" stroke="#16466B" stroke-width="1.5"/>
+        <ellipse cx="22" cy="11" rx="16" ry="2.2" fill="rgba(0,191,255,0.22)" stroke="#00BFFF" stroke-width="1"/>
+        <ellipse cx="88" cy="11" rx="16" ry="2.2" fill="rgba(0,191,255,0.22)" stroke="#00BFFF" stroke-width="1"/>
+        <path d="M22 14L40 20H70L88 14" stroke="#8EA9C4" stroke-width="2" stroke-linecap="round"/>
+        <rect x="44" y="17" width="22" height="9" rx="3" fill="#0D1B2C" stroke="#00BFFF" stroke-width="1.3"/>
+        <circle cx="55" cy="24" r="3" fill="#087DFF" stroke="#EAF4FF" stroke-width="1"/>
+        <path d="M42 26L38 36M68 26L72 36M34 36H44M66 36H76" stroke="#1B6CA8" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
     </div>
   </div>
 
-  <!-- Row 2: Live Attitude Indicator + Live Camera Preview + Live IMU Readouts -->
-  <div class="grid-3">
+  <!-- ROW 1: SYSTEM SUMMARY (Full-Width 6-Section Strip) -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title"><i data-lucide="radar"></i> System Summary</span>
+    </div>
+    <div class="summary-strip-grid">
+      <div class="summary-cell">
+        <div class="summary-icon"><i data-lucide="plane"></i></div>
+        <div>
+          <div class="summary-label">Flight Controller</div>
+          <div class="summary-value mono text-critical" id="sumFcStatus">Disconnected</div>
+        </div>
+      </div>
+
+      <div class="summary-cell">
+        <div class="summary-icon"><i data-lucide="cpu"></i></div>
+        <div>
+          <div class="summary-label">MPU6050</div>
+          <div class="summary-value mono text-warning" id="sumMpuStatus">Waiting | 0.0 Hz</div>
+        </div>
+      </div>
+
+      <div class="summary-cell">
+        <div class="summary-icon"><i data-lucide="usb"></i></div>
+        <div>
+          <div class="summary-label">ESP32-CAM</div>
+          <div class="summary-value mono" id="sumCamUsb">USB: Disconnected</div>
+        </div>
+      </div>
+
+      <div class="summary-cell">
+        <div class="summary-icon"><i data-lucide="wifi"></i></div>
+        <div>
+          <div class="summary-label">Camera Stream</div>
+          <div class="summary-value mono" id="sumCamStream">Offline</div>
+        </div>
+      </div>
+
+      <div class="summary-cell">
+        <div class="summary-icon"><i data-lucide="brain-circuit"></i></div>
+        <div>
+          <div class="summary-label">AI Engine</div>
+          <div class="summary-value mono" id="sumAiEngine">Idle</div>
+        </div>
+      </div>
+
+      <div class="summary-cell">
+        <div class="summary-icon"><i data-lucide="activity"></i></div>
+        <div>
+          <div class="summary-label">Telemetry Rate</div>
+          <div class="summary-value mono text-accent" id="sumTelRate">0.0 packets/s</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2: FLIGHT INSTRUMENTS (35%) | MPU6050 INERTIAL VECTORS (25%) | LIVE CAMERA PREVIEW (40%) -->
+  <div class="ov-row-2">
+    <!-- Left Card: Aviation Flight Instruments -->
     <div class="panel">
       <div class="panel-header">
-        <span class="panel-title"><i data-lucide="compass"></i> Attitude Indicator</span>
+        <span class="panel-title"><i data-lucide="compass"></i> Flight Instruments</span>
         <button class="btn btn-sm" id="btnOvCalibrateZero">Zero Level</button>
       </div>
-      <div class="orientation-body">
-        <div class="horizon-widget">
-          <div class="horizon-disc" id="ovHorizonDisc">
-            <div class="horizon-sky"></div>
-            <div class="horizon-ground"></div>
-            <div class="horizon-line"></div>
+      <div class="ov-instruments-deck">
+        <!-- Artificial Horizon -->
+        <div class="gauge-col">
+          <div class="horizon-gauge-ring">
+            <div class="horizon-gauge-world" id="ovHorizonDisc">
+              <div class="horizon-sky"></div>
+              <div class="horizon-ground"></div>
+              <div class="horizon-line"></div>
+              <div class="horizon-ladder">
+                <div class="horizon-rung" style="top:-42px;"><span>30</span><div class="horizon-rung-bar" style="width:36px;"></div><span>30</span></div>
+                <div class="horizon-rung" style="top:-28px;"><span>20</span><div class="horizon-rung-bar" style="width:26px;"></div><span>20</span></div>
+                <div class="horizon-rung" style="top:-14px;"><span>10</span><div class="horizon-rung-bar" style="width:18px;"></div><span>10</span></div>
+                <div class="horizon-rung" style="top:14px;"><span>10</span><div class="horizon-rung-bar" style="width:18px;"></div><span>10</span></div>
+                <div class="horizon-rung" style="top:28px;"><span>20</span><div class="horizon-rung-bar" style="width:26px;"></div><span>20</span></div>
+                <div class="horizon-rung" style="top:42px;"><span>30</span><div class="horizon-rung-bar" style="width:36px;"></div><span>30</span></div>
+              </div>
+            </div>
+            <svg class="horizon-aircraft-overlay" viewBox="0 0 148 148">
+              <circle cx="74" cy="74" r="68" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-dasharray="3 8" fill="none"/>
+              <path d="M 46 74 L 64 74 L 68 79 M 102 74 L 84 74 L 80 79" stroke="#FFFFFF" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <circle cx="74" cy="74" r="2.6" fill="#00E59B"/>
+            </svg>
           </div>
-          <div class="horizon-reticle"></div>
+          <div class="gauge-dual-readout">
+            <div class="gauge-readout-item">
+              <span>PITCH</span>
+              <strong class="mono text-accent" id="ovPitch">--&deg;</strong>
+            </div>
+            <div class="gauge-readout-item">
+              <span>ROLL</span>
+              <strong class="mono text-success" id="ovRoll">--&deg;</strong>
+            </div>
+          </div>
         </div>
-        <div class="orient-metrics">
-          <div class="metric-card">
-            <span class="metric-label">PITCH</span>
-            <span class="metric-value mono" id="ovPitch">--&deg;</span>
+
+        <!-- Compass Rose (Honest Heading Status) -->
+        <div class="gauge-col">
+          <div class="compass-gauge">
+            <svg viewBox="0 0 132 132" width="132" height="132">
+              <circle cx="66" cy="66" r="58" fill="#071220" stroke="#16466B" stroke-width="2"/>
+              <circle cx="66" cy="66" r="50" fill="none" stroke="#1B6CA8" stroke-width="1" stroke-dasharray="2 6"/>
+              <text x="66" y="21" text-anchor="middle" fill="#FF5265" font-size="11" font-weight="700" font-family="Inter">N</text>
+              <text x="114" y="70" text-anchor="middle" fill="#EAF4FF" font-size="11" font-weight="700" font-family="Inter">E</text>
+              <text x="66" y="120" text-anchor="middle" fill="#EAF4FF" font-size="11" font-weight="700" font-family="Inter">S</text>
+              <text x="18" y="70" text-anchor="middle" fill="#EAF4FF" font-size="11" font-weight="700" font-family="Inter">W</text>
+              <text x="66" y="59" text-anchor="middle" fill="#8EA9C4" font-size="10" font-weight="700" font-family="Inter">HDG</text>
+              <text x="66" y="78" text-anchor="middle" fill="#8EA9C4" font-size="14" font-weight="700" font-family="JetBrains Mono" id="ovHeadingVal">N/A</text>
+            </svg>
           </div>
-          <div class="metric-card">
-            <span class="metric-label">ROLL</span>
-            <span class="metric-value mono" id="ovRoll">--&deg;</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">YAW RATE</span>
-            <span class="metric-value mono" id="ovGz">-- &deg;/s</span>
-          </div>
+          <div class="mono text-muted" style="font-size:10px;">No Magnetometer</div>
         </div>
-      </div>
-      <div class="kv-row">
-        <span>Last Packet</span>
-        <strong class="mono" id="ovLastPacket">--</strong>
+
+        <!-- Vertical Speed Ladder (Honest Sensor Scope) -->
+        <div class="vsi-col">
+          <div class="vsi-title">VERT. SPEED</div>
+          <svg width="58" height="118" viewBox="0 0 58 118">
+            <line x1="36" y1="10" x2="36" y2="108" stroke="#16466B" stroke-width="1.5"/>
+            <text x="20" y="14" text-anchor="end" fill="#8EA9C4" font-size="9" font-family="JetBrains Mono">+5</text>
+            <line x1="28" y1="11" x2="36" y2="11" stroke="#8EA9C4" stroke-width="1"/>
+            <text x="20" y="34" text-anchor="end" fill="#8EA9C4" font-size="9" font-family="JetBrains Mono">+3</text>
+            <line x1="28" y1="31" x2="36" y2="31" stroke="#8EA9C4" stroke-width="1"/>
+            <text x="20" y="50" text-anchor="end" fill="#8EA9C4" font-size="9" font-family="JetBrains Mono">+1</text>
+            <line x1="28" y1="47" x2="36" y2="47" stroke="#8EA9C4" stroke-width="1"/>
+            <text x="20" y="62" text-anchor="end" fill="#EAF4FF" font-size="9" font-weight="700" font-family="JetBrains Mono">0</text>
+            <line x1="26" y1="59" x2="48" y2="59" stroke="#00BFFF" stroke-width="2"/>
+            <text x="20" y="75" text-anchor="end" fill="#8EA9C4" font-size="9" font-family="JetBrains Mono">-1</text>
+            <line x1="28" y1="72" x2="36" y2="72" stroke="#8EA9C4" stroke-width="1"/>
+            <text x="20" y="91" text-anchor="end" fill="#8EA9C4" font-size="9" font-family="JetBrains Mono">-3</text>
+            <line x1="28" y1="88" x2="36" y2="88" stroke="#8EA9C4" stroke-width="1"/>
+            <text x="20" y="109" text-anchor="end" fill="#8EA9C4" font-size="9" font-family="JetBrains Mono">-5</text>
+            <line x1="28" y1="106" x2="36" y2="106" stroke="#8EA9C4" stroke-width="1"/>
+          </svg>
+          <div class="mono text-muted" style="font-size:11px;">N/A</div>
+        </div>
       </div>
     </div>
 
+    <!-- Center Card: MPU6050 Inertial Vectors -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="move-3d"></i> MPU6050 Inertial Vectors</span>
+      </div>
+      <div class="vectors-grid">
+        <div>
+          <div class="vector-col-head">Accelerometer (m/s&sup2;)</div>
+          <div class="vector-item"><span class="vector-axis">X</span><span class="vector-val mono" id="ovAx">--</span></div>
+          <div class="vector-item"><span class="vector-axis">Y</span><span class="vector-val mono" id="ovAy">--</span></div>
+          <div class="vector-item"><span class="vector-axis">Z</span><span class="vector-val mono" id="ovAz">--</span></div>
+        </div>
+        <div>
+          <div class="vector-col-head">Gyroscope (&deg;/s)</div>
+          <div class="vector-item"><span class="vector-axis">X</span><span class="vector-val mono" id="ovGx">--</span></div>
+          <div class="vector-item"><span class="vector-axis">Y</span><span class="vector-val mono" id="ovGy">--</span></div>
+          <div class="vector-item"><span class="vector-axis">Z</span><span class="vector-val mono" id="ovGzCol">--</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Card: Live Camera Preview -->
     <div class="panel">
       <div class="panel-header">
         <span class="panel-title"><i data-lucide="video"></i> Live Camera Preview</span>
-        <div class="toolbar-group">
-          <button class="btn btn-sm btn-primary" id="btnOvCamStart">Start</button>
-          <button class="btn btn-sm btn-danger" id="btnOvCamStop">Stop</button>
-          <button class="btn btn-sm" id="btnOvCamSnap">Snap</button>
+        <div class="toolbar-group" style="gap:8px;">
+          <span class="badge badge-muted mono" id="ovCamLiveBadge"><span class="dot dot-muted" id="ovCamLiveDot"></span><span id="ovCamStatus">OFFLINE</span></span>
+          <span class="mono text-primary" style="font-size:11.5px;font-weight:700;" id="ovCamFps">0 FPS</span>
         </div>
       </div>
-      <div class="video-frame-box compact">
-        <img id="ovCameraImg" class="hidden" alt="ESP32-CAM Preview" />
-        <div class="video-placeholder" id="ovCameraPlaceholder">Camera Stopped — Use Start or open Camera Feed</div>
-      </div>
-    </div>
 
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-title"><i data-lucide="cpu"></i> MPU6050 Raw Channels</span>
-        <button class="btn btn-sm" data-nav="telemetry">Full Telemetry</button>
+      <div class="video-frame-box ov-cam" id="ovCamViewport">
+        <img id="ovCameraImg" class="hidden" alt="ESP32-CAM Live Preview" />
+        <div class="video-placeholder" id="ovCameraPlaceholder">CAMERA OFFLINE — Click Start Stream or open Device Manager</div>
+        <button class="cam-overlay-fs" id="btnOvCamOverlayFs" title="Fullscreen Preview">
+          <i data-lucide="maximize-2"></i>
+        </button>
       </div>
-      <div class="imu-dual">
-        <div>
-          <div class="sub-label">Accelerometer (m/s&sup2;)</div>
-          <div class="kv-row"><span>AX</span><strong class="mono" id="ovAx">--</strong></div>
-          <div class="kv-row"><span>AY</span><strong class="mono" id="ovAy">--</strong></div>
-          <div class="kv-row"><span>AZ</span><strong class="mono" id="ovAz">--</strong></div>
-        </div>
-        <div>
-          <div class="sub-label">Gyroscope (&deg;/s)</div>
-          <div class="kv-row"><span>GX</span><strong class="mono" id="ovGx">--</strong></div>
-          <div class="kv-row"><span>GY</span><strong class="mono" id="ovGy">--</strong></div>
-          <div class="kv-row"><span>GZ</span><strong class="mono" id="ovGzCol">--</strong></div>
-        </div>
-      </div>
-      <div class="kv-row">
-        <span>Active Mission</span>
-        <strong class="mono text-accent" id="ovActiveMission">--</strong>
+
+      <div class="cam-btn-row">
+        <button class="btn btn-primary" id="btnOvCamSnap"><i data-lucide="camera"></i> Snapshot</button>
+        <button class="btn" id="btnOvCamFs"><i data-lucide="maximize"></i> Fullscreen</button>
+        <button class="btn btn-primary" id="btnOvCamToggle"><i data-lucide="play"></i> <span id="ovCamToggleLabel">Start Stream</span></button>
       </div>
     </div>
   </div>
 
-  <!-- Row 3: Quick Pitch/Roll Graph + Recent Mission Event Log Feed -->
-  <div class="grid-2-wide">
+  <!-- ROW 3: ATTITUDE & MOTION (40%) | TELEMETRY INFO (25%) | DEVICE STATUS (35%) -->
+  <div class="ov-row-3">
+    <!-- Left: Real-Time Attitude Chart -->
     <div class="panel">
       <div class="panel-header">
-        <span class="panel-title"><i data-lucide="trending-up"></i> Live Attitude History (Pitch &amp; Roll)</span>
-        <span class="text-muted mono" style="font-size:11px;">Real-time bounded window</span>
+        <span class="panel-title"><i data-lucide="trending-up"></i> Attitude &amp; Motion (Real-Time)</span>
       </div>
       <div class="chart-box">
         <canvas id="ovChartAttitude"></canvas>
       </div>
     </div>
 
+    <!-- Center: Telemetry Info -->
     <div class="panel">
       <div class="panel-header">
-        <span class="panel-title"><i data-lucide="list"></i> Recent Event Feed</span>
-        <button class="btn btn-sm" data-nav="logs">All Logs</button>
+        <span class="panel-title"><i data-lucide="info"></i> Telemetry Info</span>
+      </div>
+      <div class="status-grid">
+        <div class="kv-row"><span><i data-lucide="clock"></i> Last Packet</span><strong class="mono" id="ovLastPacket">--</strong></div>
+        <div class="kv-row"><span><i data-lucide="layers"></i> Packet Count</span><strong class="mono" id="ovPktCountVal">0</strong></div>
+        <div class="kv-row"><span><i data-lucide="bar-chart-2"></i> Frequency</span><strong class="mono" id="ovFreqVal">0.0 Hz</strong></div>
+        <div class="kv-row"><span><i data-lucide="timer"></i> Uptime</span><strong class="mono" id="ovUptimeVal">00:00:00</strong></div>
+        <div class="kv-row"><span><i data-lucide="database"></i> Buffer Size</span><strong class="mono" id="ovBufferVal">300</strong></div>
+      </div>
+    </div>
+
+    <!-- Right: Device Status (Two Separate Cards) -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="hard-drive"></i> Device Status</span>
+        <button class="btn btn-sm" data-nav="devices">Manage</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <div class="device-subcard">
+          <div class="device-subcard-left">
+            <div class="device-subcard-icon"><i data-lucide="cpu"></i></div>
+            <div>
+              <div class="device-subcard-title">Main ESP32 (Flight Controller)</div>
+              <div class="device-subcard-meta mono" id="ovDevEspMeta">USB Serial | PORT -- | 115200 bps</div>
+            </div>
+          </div>
+          <span class="badge badge-critical mono" id="ovEspLinkState">DISCONNECTED</span>
+        </div>
+
+        <div class="device-subcard">
+          <div class="device-subcard-left">
+            <div class="device-subcard-icon"><i data-lucide="video"></i></div>
+            <div>
+              <div class="device-subcard-title">ESP32-CAM (OV2640)</div>
+              <div class="device-subcard-meta mono" id="ovDevCamMeta">USB: -- | Wi-Fi: 10.159.217.26:81</div>
+            </div>
+          </div>
+          <span class="badge badge-muted mono" id="ovDevCamBadge">STOPPED</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 4: AI ACTIVITY | SYSTEM RESOURCES | RECENT EVENTS -->
+  <div class="ov-row-4">
+    <!-- Left: AI Activity -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="brain-circuit"></i> AI Activity</span>
+      </div>
+      <div class="device-subcard" style="padding:8px 10px;">
+        <div class="device-subcard-left">
+          <div class="device-subcard-icon"><i data-lucide="scan-search"></i></div>
+          <div class="device-subcard-title">YOLO Object Detection</div>
+        </div>
+        <span class="badge badge-muted mono" id="ovAiBadge">IDLE</span>
+      </div>
+      <div class="status-grid">
+        <div class="kv-row"><span>Model</span><strong class="mono" id="ovAiModelPath">--</strong></div>
+        <div class="kv-row"><span>Device</span><strong class="mono" id="ovAiDevice">--</strong></div>
+        <div class="kv-row"><span>Inference FPS</span><strong class="mono" id="ovAiInfFps">--</strong></div>
+      </div>
+    </div>
+
+    <!-- Center: System Resources -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="server"></i> System Resources</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="resource-item">
+          <div class="resource-row-top">
+            <span class="text-secondary">CPU Usage</span>
+            <strong class="mono" id="ovCpuPct">0.0%</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="ovCpuBar" style="width:0%;"></div></div>
+        </div>
+
+        <div class="resource-item">
+          <div class="resource-row-top">
+            <span class="text-secondary">Memory Usage</span>
+            <strong class="mono" id="ovRamText">0% (0 / 0 GB)</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill ram" id="ovRamBar" style="width:0%;"></div></div>
+        </div>
+
+        <div class="resource-item">
+          <div class="resource-row-top">
+            <span class="text-secondary" id="ovGpuLabel">GPU Usage</span>
+            <strong class="mono" id="ovGpuText">N/A</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill gpu" id="ovGpuBar" style="width:0%;"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Recent Events -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="list"></i> Recent Events</span>
+        <button class="btn btn-sm" data-nav="logs">Logs</button>
       </div>
       <div class="event-feed" id="ovEventList"></div>
     </div>

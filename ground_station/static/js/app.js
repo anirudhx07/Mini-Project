@@ -1,29 +1,29 @@
-/* COCKPIT Core Application Shell, 12-Page Navigation, Dual-ESP32 Device Manager & Settings */
+/* COCKPIT Core Application Shell, 12-Page Navigation, Overview Live Sync & Settings */
 
 window.CockpitApp = {
   socket: null,
   activeView: "overview",
   unreadNotifs: 0,
   autoDiagEnabled: true,
-  viewMeta: {
-    overview: { title: "Operational Overview", group: "FLIGHT OPERATIONS" },
-    telemetry: { title: "Flight Telemetry (MPU6050)", group: "FLIGHT OPERATIONS" },
-    instruments: { title: "Flight Instruments (PFD)", group: "FLIGHT OPERATIONS" },
-    logs: { title: "Mission Logs & Sessions", group: "FLIGHT OPERATIONS" },
-    camera: { title: "Camera Feed (ESP32-CAM)", group: "CAMERA & VISION" },
-    detection: { title: "Object Detection (YOLOv8)", group: "CAMERA & VISION" },
-    tracking: { title: "Object Tracking", group: "CAMERA & VISION" },
-    camouflage: { title: "Camouflage Analysis", group: "CAMERA & VISION" },
-    devices: { title: "Device Manager", group: "SYSTEM MANAGEMENT" },
-    ai_compute: { title: "AI & Compute Monitor", group: "SYSTEM MANAGEMENT" },
-    diagnostics: { title: "System Diagnostics", group: "SYSTEM MANAGEMENT" },
-    settings: { title: "System Settings", group: "SYSTEM MANAGEMENT" },
-  },
+  validViews: new Set([
+    "overview", "telemetry", "instruments", "logs",
+    "camera", "detection", "tracking", "camouflage",
+    "devices", "ai_compute", "diagnostics", "settings",
+  ]),
 
   escapeHtml(text) {
     const div = document.createElement("div");
     div.textContent = text == null ? "" : String(text);
     return div.innerHTML;
+  },
+
+  formatUptime(sec) {
+    if (sec == null) return "00:00:00";
+    const s = Math.max(0, Number(sec));
+    const h = String(Math.floor(s / 3600)).padStart(2, "0");
+    const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    const r = String(s % 60).padStart(2, "0");
+    return `${h}:${m}:${r}`;
   },
 
   toast(msg, kind = "info") {
@@ -50,7 +50,7 @@ window.CockpitApp = {
   },
 
   switchView(viewName) {
-    if (!this.viewMeta[viewName]) viewName = "overview";
+    if (!this.validViews.has(viewName)) viewName = "overview";
     this.activeView = viewName;
 
     document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -60,15 +60,8 @@ window.CockpitApp = {
       sec.classList.toggle("active", sec.id === `view-${viewName}`);
     });
 
-    const meta = this.viewMeta[viewName];
-    const titleEl = document.getElementById("activePageTitle");
-    const subEl = document.getElementById("activePageSubtitle");
-    if (titleEl) titleEl.textContent = meta.title;
-    if (subEl) subEl.textContent = meta.group;
-
     document.getElementById("sidebar")?.classList.remove("mobile-open");
 
-    // Lazy refresh view-specific resources
     if (viewName === "logs") window.CockpitMissionsDiag?.loadMissionsAndLogs();
     if (viewName === "camera") {
       window.CockpitCamera?.loadGallery();
@@ -89,23 +82,74 @@ window.CockpitApp = {
 
   updateTopAiPill(detState = null, trkState = null) {
     const topAi = document.getElementById("topAiStatus");
-    const dotAi = document.getElementById("dotAi");
-    if (!topAi || !dotAi) return;
+    const pillAi = document.getElementById("pillAi");
+    const sumAi = document.getElementById("sumAiEngine");
 
     const detRunning = detState ? Boolean(detState.running) : Boolean(window.CockpitDetection?.streaming);
     const trkRunning = trkState ? Boolean(trkState.running) : Boolean(window.CockpitTracking?.lastRunning);
     const detErr = detState?.error || "";
 
-    if (detErr) {
-      topAi.textContent = "ERROR";
-      dotAi.className = "dot dot-critical";
-    } else if (detRunning || trkRunning) {
-      topAi.textContent = "PROCESSING";
-      dotAi.className = "dot dot-success";
-    } else {
-      topAi.textContent = "IDLE";
-      dotAi.className = "dot dot-muted";
+    let stateText = "IDLE";
+    if (detErr) stateText = "ERROR";
+    else if (detRunning || trkRunning) stateText = "PROCESSING";
+
+    if (topAi) {
+      topAi.textContent = stateText;
+      topAi.className = stateText === "PROCESSING"
+        ? "top-pill-val mono ok"
+        : stateText === "ERROR"
+        ? "top-pill-val mono err"
+        : "top-pill-val mono warn";
+      pillAi?.classList.toggle("is-online", stateText === "PROCESSING");
+      pillAi?.classList.toggle("is-error", stateText === "ERROR");
     }
+    if (sumAi) {
+      sumAi.textContent = stateText === "PROCESSING" ? "Processing" : stateText === "ERROR" ? "Error" : "Idle";
+      sumAi.className =
+        stateText === "PROCESSING"
+          ? "summary-value mono text-success"
+          : stateText === "ERROR"
+          ? "summary-value mono text-critical"
+          : "summary-value mono";
+    }
+  },
+
+  applySystemResources(sys, historySize = null) {
+    if (!sys) return;
+    const gpu = sys.gpu || {};
+
+    const setT = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+    const setBar = (id, pct) => {
+      const el = document.getElementById(id);
+      if (el) el.style.width = `${Math.max(0, Math.min(100, Number(pct || 0)))}%`;
+    };
+
+    const cpuPct = Number(sys.cpu_percent || 0);
+    setT("ovCpuPct", `${cpuPct.toFixed(1)}%`);
+    setBar("ovCpuBar", cpuPct);
+
+    const ramPct = Number(sys.memory_percent || 0);
+    setT("ovRamText", `${ramPct.toFixed(1)}% (${sys.memory_used_gb ?? 0}/${sys.memory_total_gb ?? 0} GB)`);
+    setBar("ovRamBar", ramPct);
+
+    const gpuName = gpu.gpu_device_name && gpu.gpu_device_name !== "None" ? gpu.gpu_device_name : "";
+    setT("ovGpuLabel", gpuName ? `GPU (${gpuName})` : "GPU Usage");
+    if (gpu.gpu_util_percent != null) {
+      setT("ovGpuText", `${Number(gpu.gpu_util_percent).toFixed(1)}%`);
+      setBar("ovGpuBar", gpu.gpu_util_percent);
+    } else if (gpu.cuda_available) {
+      setT("ovGpuText", "CUDA Active");
+      setBar("ovGpuBar", 15);
+    } else {
+      setT("ovGpuText", "N/A");
+      setBar("ovGpuBar", 0);
+    }
+
+    if (sys.uptime_sec != null) setT("ovUptimeVal", this.formatUptime(sys.uptime_sec));
+    if (historySize != null) setT("ovBufferVal", String(historySize));
   },
 
   appendOverviewEvent(ev) {
@@ -113,14 +157,14 @@ window.CockpitApp = {
     if (list) {
       const row = document.createElement("div");
       row.className = "event-row";
-      const lvlClass = ev.level === "ERROR" ? "text-critical" : ev.level === "WARNING" ? "text-warning" : "text-success";
+      const dotCls = ev.level === "ERROR" ? "dot-critical" : ev.level === "WARNING" ? "dot-warn" : "dot-success";
+      const catCls = ev.level === "ERROR" ? "text-critical" : ev.level === "WARNING" ? "text-warning" : "text-accent";
       const timeStr = (ev.timestamp || "").split(" ")[1] || ev.timestamp || "";
-      row.innerHTML = `<span class="mono text-muted">${this.escapeHtml(timeStr)}</span> <span class="${lvlClass} mono">[${this.escapeHtml(ev.category)}]</span> <span>${this.escapeHtml(ev.message)}</span>`;
+      row.innerHTML = `<span class="dot ${dotCls}" style="margin-top:4px;"></span><span class="mono text-muted">${this.escapeHtml(timeStr)}</span> <span class="${catCls} mono">[${this.escapeHtml(ev.category)}]</span> <span>${this.escapeHtml(ev.message)}</span>`;
       list.prepend(row);
       while (list.children.length > 60) list.removeChild(list.lastChild);
     }
 
-    // Track warnings/errors in notification popover
     if (ev.level === "WARNING" || ev.level === "ERROR") {
       const nList = document.getElementById("notifList");
       if (nList) {
@@ -130,7 +174,7 @@ window.CockpitApp = {
         const item = document.createElement("div");
         item.className = "event-row";
         const cls = ev.level === "ERROR" ? "text-critical" : "text-warning";
-        item.innerHTML = `<div class="${cls} mono" style="font-size:10.5px;">[${this.escapeHtml(ev.level)} | ${this.escapeHtml(ev.category)}] ${this.escapeHtml(ev.timestamp || "")}</div><div>${this.escapeHtml(ev.message)}</div>`;
+        item.innerHTML = `<div><div class="${cls} mono" style="font-size:10.5px;">[${this.escapeHtml(ev.level)} | ${this.escapeHtml(ev.category)}] ${this.escapeHtml(ev.timestamp || "")}</div><div>${this.escapeHtml(ev.message)}</div></div>`;
         nList.prepend(item);
         while (nList.children.length > 25) nList.removeChild(nList.lastChild);
       }
@@ -150,10 +194,7 @@ window.CockpitApp = {
     document.getElementById("confirmModalMessage").textContent = message;
     modal.classList.remove("hidden");
 
-    const close = () => {
-      modal.classList.add("hidden");
-      okBtn.replaceWith(okBtn.cloneNode(true));
-    };
+    const close = () => modal.classList.add("hidden");
     const okBtn = document.getElementById("confirmModalOk");
     okBtn.onclick = async () => {
       modal.classList.add("hidden");
@@ -219,6 +260,7 @@ window.CockpitApp = {
     const cam = res.camera || {};
     const ai = res.ai || {};
     const sys = res.system || {};
+    const gpu = sys.gpu || {};
     const sto = res.storage || {};
 
     const setVal = (id, v) => {
@@ -230,7 +272,6 @@ window.CockpitApp = {
       if (el) el.textContent = v;
     };
 
-    // Sync Device Manager + Settings A-F
     setVal("dmCommMode", res.comm_mode || "USB_SERIAL");
     setVal("dmUdpPort", net.udp_port || 4210);
     setVal("dmCamIp", cam.camera_ip || "10.159.217.26");
@@ -254,7 +295,7 @@ window.CockpitApp = {
     setVal("setConfidence", ai.confidence ?? 0.45);
     setVal("setAiDevice", ai.device_pref || "auto");
     setVal("setFrameSkip", ai.frame_skip ?? 2);
-    setText("setGpuName", sys.cuda_available ? `${sys.gpu_name} (CUDA)` : `CPU (${sys.cpu_name || "Host"})`);
+    setText("setGpuName", gpu.cuda_available ? `${gpu.gpu_device_name} (CUDA)` : `CPU (${sys.cpu_name || "Host"})`);
     setText("setCapturesDir", sto.captures_dir || "--");
     setText("setDbPath", sto.database_path || "--");
   },
@@ -263,18 +304,25 @@ window.CockpitApp = {
     const res = await this.api("/api/status");
     const topSys = document.getElementById("topSysStatus");
     const dotSys = document.getElementById("dotSys");
+    const pillSys = document.getElementById("pillSys");
 
     if (!res.ok) {
       if (topSys && dotSys) {
         topSys.textContent = "OFFLINE";
+        topSys.className = "top-pill-val mono err";
         dotSys.className = "dot dot-critical";
+        pillSys?.classList.remove("is-online");
+        pillSys?.classList.add("is-error");
       }
       return;
     }
 
     if (topSys && dotSys) {
       topSys.textContent = "ONLINE";
+      topSys.className = "top-pill-val mono ok";
       dotSys.className = "dot dot-success";
+      pillSys?.classList.add("is-online");
+      pillSys?.classList.remove("is-error");
     }
 
     window.CockpitTelemetry?.applyState(res.telemetry, res.serial, res.comm_mode);
@@ -282,13 +330,7 @@ window.CockpitApp = {
     window.CockpitDetection?.applyStatus(res.detection);
     window.CockpitTracking?.applyStatus(res.tracking);
     this.updateTopAiPill(res.detection, res.tracking);
-
-    if (res.system?.active_mission_id || res.active_mission_id) {
-      const mid = res.active_mission_id;
-      if (mid && document.getElementById("ovActiveMission")) {
-        document.getElementById("ovActiveMission").textContent = mid;
-      }
-    }
+    this.applySystemResources(res.system, res.history_size);
   },
 
   initSocket() {
@@ -298,18 +340,26 @@ window.CockpitApp = {
     this.socket.on("connect", () => {
       const topSys = document.getElementById("topSysStatus");
       const dotSys = document.getElementById("dotSys");
+      const pillSys = document.getElementById("pillSys");
       if (topSys && dotSys) {
         topSys.textContent = "ONLINE";
+        topSys.className = "top-pill-val mono ok";
         dotSys.className = "dot dot-success";
+        pillSys?.classList.add("is-online");
+        pillSys?.classList.remove("is-error");
       }
     });
 
     this.socket.on("disconnect", () => {
       const topSys = document.getElementById("topSysStatus");
       const dotSys = document.getElementById("dotSys");
+      const pillSys = document.getElementById("pillSys");
       if (topSys && dotSys) {
         topSys.textContent = "OFFLINE";
+        topSys.className = "top-pill-val mono err";
         dotSys.className = "dot dot-critical";
+        pillSys?.classList.remove("is-online");
+        pillSys?.classList.add("is-error");
       }
     });
 
@@ -334,7 +384,6 @@ window.CockpitApp = {
   },
 
   bindDeviceAndSettingsControls() {
-    // Device 01: Main ESP32 Serial & UDP
     document.getElementById("btnRefreshPorts")?.addEventListener("click", async () => {
       await this.refreshSerialPorts();
       window.CockpitMissionsDiag?.loadDiagnostics();
@@ -391,7 +440,6 @@ window.CockpitApp = {
       this.fetchStatus();
     });
 
-    // Device 02: ESP32-CAM USB Serial Diagnostics
     document.getElementById("btnCamSerialConnect")?.addEventListener("click", async () => {
       const port = document.getElementById("camSerialPortSelect")?.value;
       const baudrate = Number(document.getElementById("camSerialBaudSelect")?.value || 115200);
@@ -415,7 +463,6 @@ window.CockpitApp = {
       window.CockpitMissionsDiag?.loadDiagnostics();
     });
 
-    // Device 02: Independent Wi-Fi Stream Controls
     const syncDmUrlFromIpPort = () => {
       const ip = document.getElementById("dmCamIp")?.value?.trim();
       const port = document.getElementById("dmCamPort")?.value?.trim();
@@ -470,7 +517,6 @@ window.CockpitApp = {
       window.CockpitCamera?.stopCamera();
     });
 
-    // Settings A-F Save
     document.getElementById("btnSaveSettings")?.addEventListener("click", async () => {
       const payload = {
         comm_mode: document.getElementById("setCommMode")?.value,
@@ -498,7 +544,6 @@ window.CockpitApp = {
       this.loadSystemInfo();
     });
 
-    // UI Preference toggles persisted locally
     const prefCol = document.getElementById("setPrefSidebarCollapsed");
     if (prefCol) {
       prefCol.checked = localStorage.getItem("cockpit_sidebar_collapsed") === "true";
@@ -516,17 +561,14 @@ window.CockpitApp = {
   },
 
   initShellControls() {
-    // Render Lucide icons
     if (window.lucide?.createIcons) {
       window.lucide.createIcons();
     }
 
-    // Restore sidebar collapsed state on desktop
     if (localStorage.getItem("cockpit_sidebar_collapsed") === "true") {
       document.body.classList.add("sidebar-collapsed");
     }
 
-    // Sidebar toggle (desktop collapse + mobile drawer)
     document.getElementById("sidebarToggleBtn")?.addEventListener("click", () => {
       if (window.innerWidth <= 960) {
         document.getElementById("sidebar")?.classList.toggle("mobile-open");
@@ -536,7 +578,6 @@ window.CockpitApp = {
       }
     });
 
-    // Navigation bindings (sidebar + pills + quick links)
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.addEventListener("click", () => this.switchView(btn.dataset.view));
     });
@@ -544,7 +585,6 @@ window.CockpitApp = {
       el.addEventListener("click", () => this.switchView(el.dataset.nav));
     });
 
-    // Notification popover
     const bell = document.getElementById("notifBellBtn");
     const pop = document.getElementById("notifPopover");
     bell?.addEventListener("click", (e) => {
@@ -564,16 +604,22 @@ window.CockpitApp = {
       }
     });
 
-    // Detail & Lightbox modal close handlers
     document.getElementById("detailModalClose")?.addEventListener("click", () => document.getElementById("cockpitDetailModal")?.classList.add("hidden"));
     document.getElementById("detailModalDone")?.addEventListener("click", () => document.getElementById("cockpitDetailModal")?.classList.add("hidden"));
     document.getElementById("lightboxClose")?.addEventListener("click", () => document.getElementById("cockpitLightbox")?.classList.add("hidden"));
     document.getElementById("lightboxDone")?.addEventListener("click", () => document.getElementById("cockpitLightbox")?.classList.add("hidden"));
 
-    // Live topbar clock
+    // Live stacked clock & date in topbar
     const updateClock = () => {
-      const el = document.getElementById("topClock");
-      if (el) el.textContent = new Date().toLocaleTimeString([], { hour12: false });
+      const now = new Date();
+      const clockEl = document.getElementById("topClock");
+      const dateEl = document.getElementById("topDate");
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+      }
+      if (dateEl) {
+        dateEl.textContent = now.toLocaleDateString([], { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+      }
     };
     updateClock();
     setInterval(updateClock, 1000);
@@ -596,7 +642,6 @@ window.CockpitApp = {
     await this.loadSystemInfo();
     await window.CockpitMissionsDiag?.loadMissions();
 
-    // Load initial recent events for Overview
     const logsRes = await this.api("/api/logs?limit=25");
     if (logsRes.ok && logsRes.logs?.length) {
       const ovList = document.getElementById("ovEventList");
@@ -604,7 +649,6 @@ window.CockpitApp = {
       [...logsRes.logs].reverse().forEach((ev) => this.appendOverviewEvent(ev));
     }
 
-    // Periodic authoritative status sync every 5s
     setInterval(() => {
       if (this.autoDiagEnabled) {
         this.fetchStatus();
@@ -612,7 +656,7 @@ window.CockpitApp = {
           window.CockpitMissionsDiag?.loadDiagnostics();
         }
       }
-    }, 5000);
+    }, 3000);
   },
 };
 
