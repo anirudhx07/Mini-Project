@@ -21,8 +21,8 @@ class Config:
     PORT = int(os.getenv("COCKPIT_PORT", "5000"))
     DEBUG = os.getenv("COCKPIT_DEBUG", "false").lower() == "true"
 
-    # Communication Mode ("UDP_WIFI" default for wireless Main ESP32 | "USB_SERIAL")
-    COMM_MODE = os.getenv("COCKPIT_COMM_MODE", "UDP_WIFI").upper()
+    # Communication Mode ("USB_SERIAL" default | "UDP_WIFI" optional)
+    COMM_MODE = os.getenv("COCKPIT_COMM_MODE", "USB_SERIAL").upper()
 
     # ESP32 USB Serial Telemetry
     SERIAL_PORT = os.getenv("COCKPIT_SERIAL_PORT", "")

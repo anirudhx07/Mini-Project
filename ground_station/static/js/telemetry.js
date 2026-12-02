@@ -80,7 +80,7 @@ window.CockpitTelemetry = {
     if (modeDot) modeDot.className = isDemo ? "dot dot-warn" : "dot dot-success";
     if (demoBtnLabel) demoBtnLabel.textContent = isDemo ? "Disable Demo Mode" : "Enable Demo Mode";
 
-    // Topbar ESP32 WIFI + MPU6050 pills
+    // Topbar ESP32 USB + MPU6050 pills
     const topEsp = document.getElementById("topEsp32Status");
     const dotEsp = document.getElementById("dotEsp32");
     const topMpu = document.getElementById("topMpuStatus");
@@ -91,20 +91,12 @@ window.CockpitTelemetry = {
       if (isDemo) {
         topEsp.textContent = "DEMO";
         dotEsp.className = "dot dot-warn";
-      } else if (mode === "UDP_WIFI") {
-        if (status === "CONNECTED") {
-          topEsp.textContent = "CONNECTED";
-          dotEsp.className = "dot dot-success";
-        } else if (status === "DISCONNECTED") {
-          topEsp.textContent = "DISCONNECTED";
-          dotEsp.className = "dot dot-critical";
-        } else {
-          topEsp.textContent = "WAITING";
-          dotEsp.className = "dot dot-warn";
-        }
-      } else {
-        topEsp.textContent = usbConnected ? `USB (${activeSerial.port})` : "DISCONNECTED";
+      } else if (mode === "USB_SERIAL") {
+        topEsp.textContent = usbConnected ? `CONNECTED (${activeSerial.port})` : "DISCONNECTED";
         dotEsp.className = usbConnected ? "dot dot-success" : "dot dot-critical";
+      } else {
+        topEsp.textContent = status === "CONNECTED" ? "UDP CONNECTED" : status;
+        dotEsp.className = status === "CONNECTED" ? "dot dot-success" : "dot dot-warn";
       }
     }
 
@@ -124,6 +116,22 @@ window.CockpitTelemetry = {
       } else {
         topMpu.textContent = "WAITING";
         dotMpu.className = "dot dot-warn";
+      }
+    }
+
+    // Restored Main ESP32 USB Serial Panel updates
+    if (activeSerial) {
+      const serBadge = document.getElementById("serialConnBadge");
+      if (serBadge) {
+        serBadge.textContent = usbConnected ? `CONNECTED (${activeSerial.port})` : "DISCONNECTED";
+        serBadge.className = usbConnected ? "badge badge-success mono" : "badge badge-muted mono";
+      }
+      const lastPktEl = document.getElementById("serialLastPkt");
+      if (lastPktEl) lastPktEl.textContent = activeSerial.last_packet_ts || state.last_packet_ts || "--";
+      const errEl = document.getElementById("serialErrorText");
+      if (errEl) {
+        errEl.textContent = activeSerial.last_error || "None";
+        errEl.className = activeSerial.last_error ? "mono text-critical" : "mono text-muted";
       }
     }
 

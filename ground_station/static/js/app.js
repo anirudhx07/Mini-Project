@@ -58,28 +58,34 @@ window.CockpitApp = {
   },
 
   async refreshSerialPorts() {
-    const sel = document.getElementById("camSerialPortSelect");
-    if (!sel) return;
-    const prev = sel.value;
     const res = await this.api("/api/serial/ports");
     if (!res.ok) return;
     const ports = res.ports || [];
-    if (!ports.length) {
-      sel.innerHTML = `<option value="">No COM ports detected</option>`;
-      return;
-    }
-    sel.innerHTML = ports
-      .map((p) => {
-        const tag = p.is_cp210x ? " [USB-UART]" : "";
-        return `<option value="${this.escapeHtml(p.device)}">${this.escapeHtml(p.device)} — ${this.escapeHtml(p.description)}${tag}</option>`;
-      })
-      .join("");
-    if (prev && ports.some((p) => p.device === prev)) {
-      sel.value = prev;
-    } else {
-      const usbPort = ports.find((p) => p.recommended || !p.description.toLowerCase().includes("bluetooth"));
-      if (usbPort) sel.value = usbPort.device;
-    }
+
+    const populateSelect = (elId, preferCp210x) => {
+      const sel = document.getElementById(elId);
+      if (!sel) return;
+      const prev = sel.value;
+      if (!ports.length) {
+        sel.innerHTML = `<option value="">No COM ports detected</option>`;
+        return;
+      }
+      sel.innerHTML = ports
+        .map((p) => {
+          const tag = p.is_cp210x ? " [CP210x Recommended]" : "";
+          return `<option value="${this.escapeHtml(p.device)}">${this.escapeHtml(p.device)} — ${this.escapeHtml(p.description)}${tag}</option>`;
+        })
+        .join("");
+      if (prev && ports.some((p) => p.device === prev)) {
+        sel.value = prev;
+      } else if (preferCp210x) {
+        const rec = ports.find((p) => p.recommended);
+        if (rec) sel.value = rec.device;
+      }
+    };
+
+    populateSelect("serialPortSelect", true);
+    populateSelect("camSerialPortSelect", false);
   },
 
   appendOverviewEvent(ev) {
@@ -330,7 +336,34 @@ window.CockpitApp = {
       this.toast(res.message || res.error, res.ok ? "success" : "error");
     });
 
-    // Section A: UDP Flight Controller Connect / Disconnect
+    // Restored Main ESP32 USB Serial Controls
+    document.getElementById("btnSerialRefresh")?.addEventListener("click", () => {
+      this.refreshSerialPorts();
+      this.toast("COM ports refreshed", "info");
+    });
+
+    document.getElementById("btnSerialConnect")?.addEventListener("click", async () => {
+      const port = document.getElementById("serialPortSelect")?.value || "";
+      const baudrate = parseInt(document.getElementById("serialBaudSelect")?.value || "115200", 10);
+      if (!port) {
+        this.toast("Select a COM port first", "error");
+        return;
+      }
+      const res = await this.api("/api/serial/connect", {
+        method: "POST",
+        body: JSON.stringify({ port, baudrate }),
+      });
+      this.toast(res.message || res.error || "Serial connect failed", res.ok ? "success" : "error");
+      this.refreshStatus();
+    });
+
+    document.getElementById("btnSerialDisconnect")?.addEventListener("click", async () => {
+      const res = await this.api("/api/serial/disconnect", { method: "POST" });
+      this.toast(res.message || "ESP32 USB disconnected", "info");
+      this.refreshStatus();
+    });
+
+    // Optional UDP Flight Controller Controls
     document.getElementById("btnUdpStart")?.addEventListener("click", async () => {
       const port = parseInt(document.getElementById("setUdpPort")?.value || "4210", 10);
       const res = await this.api("/api/telemetry/udp/start", {

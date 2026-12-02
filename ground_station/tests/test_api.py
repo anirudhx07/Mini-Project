@@ -29,7 +29,7 @@ def test_telemetry_and_status_api():
     data = resp.get_json()
     assert data["ok"] is True
     assert data["app"] == "COCKPIT"
-    assert data["comm_mode"] == "UDP_WIFI"
+    assert data["comm_mode"] == "USB_SERIAL"
     assert "cam_serial" in data
     assert data["cam_serial"]["connected"] is False
     assert data["telemetry"]["demo_mode"] is False

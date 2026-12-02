@@ -94,9 +94,9 @@
             <span class="pill-val" id="topSysStatus">ONLINE</span>
           </div>
           <div class="status-pill" id="pillEsp32">
-            <span class="dot dot-warn" id="dotEsp32"></span>
-            <span class="pill-label">ESP32 WIFI</span>
-            <span class="pill-val" id="topEsp32Status">WAITING</span>
+            <span class="dot dot-critical" id="dotEsp32"></span>
+            <span class="pill-label">ESP32 USB</span>
+            <span class="pill-val" id="topEsp32Status">DISCONNECTED</span>
           </div>
           <div class="status-pill" id="pillMpu">
             <span class="dot dot-warn" id="dotMpu"></span>
@@ -523,21 +523,57 @@
         <!-- 8. SYSTEM SETTINGS VIEW -->
         <section class="view-section" id="view-settings">
           <div class="grid-2">
-            <!-- SECTION A: FLIGHT CONTROLLER (MAIN ESP32 + MPU6050) -->
+            <!-- MAIN ESP32 USB SERIAL CONNECTION (RESTORED DEFAULT) -->
             <div class="panel">
               <div class="panel-header">
-                <span class="panel-title"><i data-lucide="wifi"></i> Section A: Flight Controller (Main ESP32)</span>
+                <span class="panel-title"><i data-lucide="usb"></i> USB Serial Connection (Main ESP32)</span>
+                <span class="badge badge-muted mono" id="serialConnBadge">DISCONNECTED</span>
+              </div>
+              <div class="form-stack">
+                <label class="form-field">Available COM Ports
+                  <div class="btn-row">
+                    <select id="serialPortSelect" class="input" style="flex: 1;"></select>
+                    <button class="btn btn-secondary" id="btnSerialRefresh"><i data-lucide="refresh-cw"></i> Refresh COM Ports</button>
+                  </div>
+                </label>
+                <label class="form-field">Baud Rate
+                  <select id="serialBaudSelect" class="input">
+                    <option value="9600">9600</option>
+                    <option value="57600">57600</option>
+                    <option value="115200" selected>115200 (Default)</option>
+                    <option value="230400">230400</option>
+                    <option value="460800">460800</option>
+                    <option value="921600">921600</option>
+                  </select>
+                </label>
+                <div class="btn-row">
+                  <button class="btn btn-primary" id="btnSerialConnect"><i data-lucide="plug"></i> Connect</button>
+                  <button class="btn btn-danger" id="btnSerialDisconnect"><i data-lucide="unplug"></i> Disconnect</button>
+                </div>
+                <div class="kv-row"><span>Last Received Packet</span><strong class="mono" id="serialLastPkt">--</strong></div>
+                <div class="kv-row"><span>Serial Status / Error</span><strong class="mono text-muted" id="serialErrorText">None</strong></div>
+                <div class="notice-bar">
+                  <i data-lucide="info"></i>
+                  <span>Close Arduino Serial Monitor or other COM tools before connecting COCKPIT on Windows.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- COMMUNICATION MODE & OPTIONAL UDP SETTINGS -->
+            <div class="panel">
+              <div class="panel-header">
+                <span class="panel-title"><i data-lucide="wifi"></i> Telemetry Mode &amp; Optional UDP</span>
                 <span class="badge badge-muted mono" id="setFcConnBadge">WAITING_FOR_DATA</span>
               </div>
               <div class="form-stack">
                 <label class="form-field">Communication Mode
                   <select id="setCommMode" class="input">
-                    <option value="UDP_WIFI" selected>UDP_WIFI (Default — Wireless Hotspot)</option>
-                    <option value="USB_SERIAL">USB_SERIAL (Fallback Cable)</option>
+                    <option value="USB_SERIAL" selected>USB_SERIAL (Default — Direct Cable)</option>
+                    <option value="UDP_WIFI">UDP_WIFI (Optional Wireless)</option>
                   </select>
                 </label>
                 <div class="kv-row"><span>Laptop Local IP</span><strong class="mono" id="setLocalIp">--</strong></div>
-                <div class="kv-row"><span>Main ESP32 IP</span><strong class="mono" id="setFcEsp32Ip">--</strong></div>
+                <div class="kv-row"><span>Main ESP32 IP (UDP)</span><strong class="mono" id="setFcEsp32Ip">--</strong></div>
                 <div class="kv-row"><span>Last Telemetry Packet</span><strong class="mono" id="setFcLastPkt">--</strong></div>
                 <div class="grid-2" style="gap:8px;">
                   <label class="form-field">UDP Receiving Port
@@ -551,8 +587,8 @@
                   <input type="number" id="setHistorySize" class="input" value="300" min="50" max="2000" />
                 </label>
                 <div class="btn-row">
-                  <button class="btn btn-primary" id="btnUdpStart"><i data-lucide="play"></i> Connect UDP</button>
-                  <button class="btn btn-danger" id="btnUdpStop"><i data-lucide="square"></i> Disconnect UDP</button>
+                  <button class="btn btn-secondary" id="btnUdpStart"><i data-lucide="play"></i> Start UDP</button>
+                  <button class="btn btn-secondary" id="btnUdpStop"><i data-lucide="square"></i> Stop UDP</button>
                 </div>
               </div>
             </div>
