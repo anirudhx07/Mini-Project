@@ -160,19 +160,19 @@
       </div>
     </div>
 
-    <!-- Center Card: MPU6050 Inertial Vectors -->
+    <!-- Center Card: MPU6050 Inertial Vectors (Single Recessed Display, No Nested Boxes) -->
     <div class="panel">
       <div class="panel-header">
         <span class="panel-title"><i data-lucide="move-3d"></i> MPU6050 Inertial Vectors</span>
       </div>
-      <div class="vectors-grid">
-        <div>
+      <div class="vectors-screen">
+        <div class="vector-col">
           <div class="vector-col-head">Accelerometer (m/s&sup2;)</div>
           <div class="vector-item"><span class="vector-axis">X</span><span class="vector-val mono" id="ovAx">--</span></div>
           <div class="vector-item"><span class="vector-axis">Y</span><span class="vector-val mono" id="ovAy">--</span></div>
           <div class="vector-item"><span class="vector-axis">Z</span><span class="vector-val mono" id="ovAz">--</span></div>
         </div>
-        <div>
+        <div class="vector-col">
           <div class="vector-col-head">Gyroscope (&deg;/s)</div>
           <div class="vector-item"><span class="vector-axis">X</span><span class="vector-val mono" id="ovGx">--</span></div>
           <div class="vector-item"><span class="vector-axis">Y</span><span class="vector-val mono" id="ovGy">--</span></div>
@@ -200,9 +200,9 @@
       </div>
 
       <div class="cam-btn-row">
-        <button class="btn btn-primary" id="btnOvCamSnap"><i data-lucide="camera"></i> Snapshot</button>
+        <button class="btn btn-momentary btn-primary" id="btnOvCamSnap"><i data-lucide="camera"></i> Snapshot</button>
         <button class="btn" id="btnOvCamFs"><i data-lucide="maximize"></i> Fullscreen</button>
-        <button class="btn btn-primary" id="btnOvCamToggle"><i data-lucide="play"></i> <span id="ovCamToggleLabel">Start Stream</span></button>
+        <button class="btn btn-momentary btn-primary" id="btnOvCamToggle"><i data-lucide="play"></i> <span id="ovCamToggleLabel">Start Stream</span></button>
       </div>
     </div>
   </div>

@@ -30,6 +30,11 @@ window.CockpitTracking = {
       }
     }
 
+    const chkTrk = document.getElementById("chkTrkEnable");
+    if (chkTrk && document.activeElement !== chkTrk) {
+      chkTrk.checked = running;
+    }
+
     const img = document.getElementById("trkFeedImg");
     const ph = document.getElementById("trkFeedPlaceholder");
     if (running && !this.streaming) {
@@ -128,19 +133,25 @@ window.CockpitTracking = {
 
   bindControls() {
     const app = window.CockpitApp;
-    document.getElementById("btnTrkStart")?.addEventListener("click", async () => {
+    const startTrk = async () => {
       const res = await app.api("/api/tracking/start", { method: "POST", body: JSON.stringify({}) });
       if (res.tracking) this.applyStatus(res.tracking);
       app.toast(res.ok ? res.message : res.error || res.message, res.ok ? "success" : "warning");
       if (res.ok) this.appendTrackEvent("Tracking started");
-    });
-
-    document.getElementById("btnTrkStop")?.addEventListener("click", async () => {
+    };
+    const stopTrk = async () => {
       const res = await app.api("/api/tracking/stop", { method: "POST" });
       if (res.tracking) this.applyStatus(res.tracking);
       app.toast("Object tracking stopped", "info");
       this.appendTrackEvent("Tracking stopped");
+    };
+
+    document.getElementById("chkTrkEnable")?.addEventListener("change", (e) => {
+      if (e.currentTarget.checked) startTrk();
+      else stopTrk();
     });
+    document.getElementById("btnTrkStart")?.addEventListener("click", startTrk);
+    document.getElementById("btnTrkStop")?.addEventListener("click", stopTrk);
 
     document.getElementById("btnTrkReset")?.addEventListener("click", async () => {
       await app.api("/api/tracking/select", { method: "POST", body: JSON.stringify({ track_id: null }) });

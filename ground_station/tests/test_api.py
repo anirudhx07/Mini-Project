@@ -176,6 +176,10 @@ def test_12_page_dashboard_shell_renders():
         assert f'id="{page_id}"' in html
     assert "Flight Operations" in html
     assert "System Management" in html
+    assert 'id="themeToggleBtn"' in html
+    assert "av-toggle" in html
+    assert "av-knob-wrap" in html
+    assert "controls.js" in html
 
 
 def test_com_port_mutual_exclusion_registry():

@@ -17,8 +17,8 @@ window.CockpitTelemetry = {
     const ctx = document.getElementById(canvasId);
     if (!ctx || !window.Chart) return null;
     const yScale = {
-      grid: { color: "rgba(22, 70, 107, 0.45)" },
-      ticks: { color: "#8EA9C4", font: { family: "JetBrains Mono", size: 10 } },
+      grid: { color: "rgba(101, 112, 120, 0.3)" },
+      ticks: { color: "#EAECEF", font: { family: "Share Tech Mono", size: 10 } },
     };
     if (fixedRange) {
       yScale.suggestedMin = -30;
@@ -35,7 +35,7 @@ window.CockpitTelemetry = {
           backgroundColor: ds.bg || "transparent",
           borderWidth: 1.9,
           pointRadius: 0,
-          tension: 0.24,
+          tension: 0.2,
         })),
       },
       options: {
@@ -44,14 +44,14 @@ window.CockpitTelemetry = {
         animation: false,
         scales: {
           x: {
-            ticks: { color: "#8EA9C4", maxTicksLimit: 6, font: { family: "JetBrains Mono", size: 9.5 } },
-            grid: { color: "rgba(22, 70, 107, 0.28)" },
+            ticks: { color: "#AEB7BB", maxTicksLimit: 6, font: { family: "Share Tech Mono", size: 9.5 } },
+            grid: { color: "rgba(101, 112, 120, 0.22)" },
           },
           y: yScale,
         },
         plugins: {
           legend: {
-            labels: { color: "#EAF4FF", boxWidth: 11, font: { size: 11 } },
+            labels: { color: "#F1F3F2", boxWidth: 11, font: { size: 11 } },
           },
         },
       },
@@ -62,24 +62,24 @@ window.CockpitTelemetry = {
     this.charts.ovAttitude = this.makeChart(
       "ovChartAttitude",
       [
-        { label: "Pitch (°)", color: "#00BFFF" },
-        { label: "Roll (°)", color: "#00E59B" },
+        { label: "Pitch (°)", color: "#00E59B" },
+        { label: "Roll (°)", color: "#FFB547" },
       ],
       true
     );
     this.charts.accel = this.makeChart("chartAccel", [
-      { label: "AX", color: "#00BFFF" },
-      { label: "AY", color: "#00E59B" },
-      { label: "AZ", color: "#FFB547" },
+      { label: "AX", color: "#00E59B" },
+      { label: "AY", color: "#FFB547" },
+      { label: "AZ", color: "#00BFFF" },
     ]);
     this.charts.gyro = this.makeChart("chartGyro", [
-      { label: "GX", color: "#00BFFF" },
-      { label: "GY", color: "#A78BFA" },
+      { label: "GX", color: "#00E59B" },
+      { label: "GY", color: "#FFB547" },
       { label: "GZ", color: "#FF5265" },
     ]);
     this.charts.orient = this.makeChart("chartOrientation", [
-      { label: "Pitch (°)", color: "#00BFFF" },
-      { label: "Roll (°)", color: "#00E59B" },
+      { label: "Pitch (°)", color: "#00E59B" },
+      { label: "Roll (°)", color: "#FFB547" },
     ]);
   },
 
@@ -152,14 +152,16 @@ window.CockpitTelemetry = {
       this.lastSerialStatus = serialStatus || state.serial;
     }
 
-    // Demo banners & sidebar footer
+    // Demo banners, toggle switches & sidebar footer
     document.getElementById("demoBanner")?.classList.toggle("hidden", !isDemo);
     const modeLabel = document.getElementById("sidebarModeLabel");
     const modeDot = document.getElementById("sidebarModeDot");
-    const demoBtnLabel = document.getElementById("btnDemoLabel");
+    const chkTel = document.getElementById("chkTelDemoToggle");
+    const chkSet = document.getElementById("chkSetDemoToggle");
     if (modeLabel) modeLabel.textContent = isDemo ? "DEMO MODE (SIMULATED)" : "REAL HARDWARE MODE";
     if (modeDot) modeDot.className = isDemo ? "dot dot-warn" : "dot dot-success";
-    if (demoBtnLabel) demoBtnLabel.textContent = isDemo ? "Disable Demo Mode" : "Enable Demo Mode";
+    if (chkTel) chkTel.checked = isDemo;
+    if (chkSet) chkSet.checked = isDemo;
 
     const usbConnected = Boolean(activeSerial?.connected);
     const rateHz = Number(state.rate_hz || 0);
@@ -413,9 +415,13 @@ window.CockpitTelemetry = {
     document.getElementById("btnCalibrateReset")?.addEventListener("click", doReset);
     document.getElementById("btnPfdResetCal")?.addEventListener("click", doReset);
 
-    const toggleDemo = async (forceOff = false) => {
+    window.CockpitControls?.onKnobChange("telScale", (val) => {
+      this.maxPoints = Math.max(30, Number(val) || 60);
+    });
+
+    const toggleDemo = async (explicitState = null) => {
       const currentDemo = Boolean(this.lastState?.demo_mode);
-      const enable = forceOff ? false : !currentDemo;
+      const enable = explicitState === null ? !currentDemo : Boolean(explicitState);
       const res = await app.api("/api/telemetry/demo", {
         method: "POST",
         body: JSON.stringify({ enabled: enable }),
@@ -428,8 +434,8 @@ window.CockpitTelemetry = {
       }
     };
 
-    document.getElementById("btnDemoToggle")?.addEventListener("click", () => toggleDemo(false));
-    document.getElementById("btnSetToggleDemo")?.addEventListener("click", () => toggleDemo(false));
-    document.getElementById("btnDisableDemoBanner")?.addEventListener("click", () => toggleDemo(true));
+    document.getElementById("chkTelDemoToggle")?.addEventListener("change", (e) => toggleDemo(e.currentTarget.checked));
+    document.getElementById("chkSetDemoToggle")?.addEventListener("change", (e) => toggleDemo(e.currentTarget.checked));
+    document.getElementById("btnDisableDemoBanner")?.addEventListener("click", () => toggleDemo(false));
   },
 };

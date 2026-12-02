@@ -289,12 +289,15 @@ window.CockpitApp = {
     setVal("setCamPort", cam.stream_port || 81);
     setVal("setEsp32CamUrl", cam.esp32_cam_url || "http://10.159.217.26:81/stream");
     setVal("setCamTimeout", cam.connect_timeout || 4.0);
-    setVal("setCamAutoReconnect", cam.auto_reconnect === false ? "false" : "true");
+    const setAutoRec = document.getElementById("setCamAutoReconnect");
+    if (setAutoRec) setAutoRec.checked = cam.auto_reconnect !== false;
 
     setVal("setModelPath", ai.model_path || "models/yolov8n.pt");
     setVal("setConfidence", ai.confidence ?? 0.45);
+    window.CockpitControls?.setKnobValue("setConf", ai.confidence ?? 0.45, false);
     setVal("setAiDevice", ai.device_pref || "auto");
     setVal("setFrameSkip", ai.frame_skip ?? 2);
+    window.CockpitControls?.setKnobValue("setSkip", ai.frame_skip ?? 2, false);
     setText("setGpuName", gpu.cuda_available ? `${gpu.gpu_device_name} (CUDA)` : `CPU (${sys.cpu_name || "Host"})`);
     setText("setCapturesDir", sto.captures_dir || "--");
     setText("setDbPath", sto.database_path || "--");
@@ -529,7 +532,7 @@ window.CockpitApp = {
         stream_port: Number(document.getElementById("setCamPort")?.value || 81),
         esp32_cam_url: document.getElementById("setEsp32CamUrl")?.value?.trim(),
         connect_timeout: Number(document.getElementById("setCamTimeout")?.value || 4.0),
-        auto_reconnect: document.getElementById("setCamAutoReconnect")?.value === "true",
+        auto_reconnect: Boolean(document.getElementById("setCamAutoReconnect")?.checked),
         model_path: document.getElementById("setModelPath")?.value?.trim(),
         confidence: Number(document.getElementById("setConfidence")?.value || 0.45),
         ai_device: document.getElementById("setAiDevice")?.value,
@@ -626,6 +629,8 @@ window.CockpitApp = {
   },
 
   async init() {
+    window.CockpitControls?.initThemeToggle();
+    window.CockpitControls?.initKnobs();
     this.initShellControls();
     window.CockpitTelemetry?.initCharts();
     window.CockpitTelemetry?.bindControls();

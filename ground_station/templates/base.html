@@ -1,12 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}COCKPIT — Drone Ground Control Station{% endblock %}</title>
+  <title>{% block title %}COCKPIT — Aircraft Avionics Drone GCS{% endblock %}</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("cockpit_theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -15,26 +25,25 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Fixed Left Sidebar (240px) -->
+    <!-- Aircraft Systems Selection Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-header">
         <div class="brand-logo" title="COCKPIT GCS">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L14.5 9L22 10L15.5 14L17 21L12 17L7 21L8.5 14L2 10L9.5 9L12 2Z" stroke="#00BFFF" stroke-width="1.6" fill="rgba(0,191,255,0.18)" stroke-linejoin="round"/>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L14.5 9L22 10L15.5 14L17 21L12 17L7 21L8.5 14L2 10L9.5 9L12 2Z" stroke="#00BFFF" stroke-width="1.6" fill="rgba(0,191,255,0.14)" stroke-linejoin="round"/>
           </svg>
         </div>
         <div class="brand-meta">
           <div class="brand-title">COCKPIT</div>
-          <div class="brand-sub">DRONE GROUND CONTROL STATION</div>
+          <div class="brand-sub">DRONE GROUND CONTROL</div>
         </div>
       </div>
 
       <div class="nav-scroll">
-        <!-- GROUP 1: FLIGHT OPERATIONS -->
         <div class="nav-group">
           <div class="nav-section-label">Flight Operations</div>
           <button class="nav-item active" data-view="overview" title="Overview">
-            <i data-lucide="home"></i>
+            <i data-lucide="layout-dashboard"></i>
             <span class="nav-label">Overview</span>
           </button>
           <button class="nav-item" data-view="telemetry" title="Flight Telemetry">
@@ -51,7 +60,6 @@
           </button>
         </div>
 
-        <!-- GROUP 2: CAMERA & VISION -->
         <div class="nav-group">
           <div class="nav-section-label">Camera &amp; Vision</div>
           <button class="nav-item" data-view="camera" title="Camera Feed">
@@ -63,7 +71,7 @@
             <span class="nav-label">Object Detection</span>
           </button>
           <button class="nav-item" data-view="tracking" title="Object Tracking">
-            <i data-lucide="scan"></i>
+            <i data-lucide="crosshair"></i>
             <span class="nav-label">Object Tracking</span>
           </button>
           <button class="nav-item" data-view="camouflage" title="Camouflage Analysis">
@@ -72,7 +80,6 @@
           </button>
         </div>
 
-        <!-- GROUP 3: SYSTEM MANAGEMENT -->
         <div class="nav-group">
           <div class="nav-section-label">System Management</div>
           <button class="nav-item" data-view="devices" title="Device Manager">
@@ -99,13 +106,13 @@
           <span class="dot dot-success" id="sidebarModeDot"></span>
           <span class="sidebar-footer-text" id="sidebarModeLabel">REAL HARDWARE MODE</span>
         </div>
-        <div class="sidebar-version sidebar-footer-text" id="sidebarModeSub">USB + Wi-Fi (Dual Device)</div>
+        <div class="sidebar-version sidebar-footer-text">USB + Wi-Fi (Dual Device)</div>
       </div>
     </aside>
 
-    <!-- Main Workspace -->
+    <!-- Main Flight Deck Workspace -->
     <div class="main-workspace">
-      <!-- Global Top Status Bar (~74px) -->
+      <!-- Compact Aircraft Annunciator Status Bar -->
       <header class="topbar">
         <div class="topbar-left">
           <button class="icon-btn" id="sidebarToggleBtn" title="Toggle Navigation Sidebar">
@@ -113,26 +120,25 @@
           </button>
         </div>
 
-        <!-- 6 Independent Live Hardware & Software Status Panels -->
         <div class="topbar-pills">
-          <button class="top-pill-box" id="pillSys" data-nav="diagnostics" title="Backend Server &amp; WebSocket Health">
-            <span class="dot dot-muted" id="dotSys"></span>
+          <button class="top-pill-box" id="pillSys" data-nav="diagnostics" title="Backend &amp; WebSocket Health">
+            <span class="ann-led" id="dotSys"></span>
             <div class="top-pill-text">
               <span class="top-pill-name">SYS</span>
               <span class="top-pill-val mono muted" id="topSysStatus">CHECKING</span>
             </div>
           </button>
 
-          <button class="top-pill-box" id="pillEsp32" data-nav="devices" title="Device 01: Main ESP32 USB Serial">
-            <span class="top-pill-icon"><i data-lucide="cpu"></i></span>
+          <button class="top-pill-box is-error" id="pillEsp32" data-nav="devices" title="Device 01: Main ESP32 USB Serial">
+            <span class="ann-led"></span>
             <div class="top-pill-text">
-              <span class="top-pill-name">ESP32 (USB)</span>
+              <span class="top-pill-name">ESP32 USB</span>
               <span class="top-pill-val mono err" id="topEsp32Status">DISCONNECTED</span>
             </div>
           </button>
 
           <button class="top-pill-box" id="pillMpu" data-nav="telemetry" title="MPU6050 Inertial Sensor Status">
-            <span class="top-pill-icon"><i data-lucide="activity"></i></span>
+            <span class="ann-led"></span>
             <div class="top-pill-text">
               <span class="top-pill-name">MPU6050</span>
               <span class="top-pill-val mono warn" id="topMpuStatus">WAITING</span>
@@ -140,7 +146,7 @@
           </button>
 
           <button class="top-pill-box" id="pillCamUsb" data-nav="devices" title="Device 02: ESP32-CAM USB Serial">
-            <span class="top-pill-icon"><i data-lucide="usb"></i></span>
+            <span class="ann-led"></span>
             <div class="top-pill-text">
               <span class="top-pill-name">CAM USB</span>
               <span class="top-pill-val mono muted" id="topCamUsbStatus">DISCONNECTED</span>
@@ -148,7 +154,7 @@
           </button>
 
           <button class="top-pill-box" id="pillCamera" data-nav="camera" title="Device 02: OV2640 Wi-Fi Stream">
-            <span class="top-pill-icon"><i data-lucide="video"></i></span>
+            <span class="ann-led"></span>
             <div class="top-pill-text">
               <span class="top-pill-name">CAM STREAM</span>
               <span class="top-pill-val mono muted" id="topCamStatus">STOPPED</span>
@@ -156,7 +162,7 @@
           </button>
 
           <button class="top-pill-box" id="pillAi" data-nav="ai_compute" title="YOLOv8 &amp; Tracking Engine">
-            <span class="top-pill-icon"><i data-lucide="brain-circuit"></i></span>
+            <span class="ann-led"></span>
             <div class="top-pill-text">
               <span class="top-pill-name">AI ENGINE</span>
               <span class="top-pill-val mono warn" id="topAiStatus">IDLE</span>
@@ -167,8 +173,14 @@
         <div class="topbar-right">
           <div class="clock-stack">
             <span class="clock-time mono" id="topClock">--:--:--</span>
-            <span class="clock-date" id="topDate">---</span>
+            <span class="clock-date mono" id="topDate">---</span>
           </div>
+
+          <button class="theme-switch-btn" id="themeToggleBtn" title="Switch Cockpit Theme (Night / Day)">
+            <span id="themeIconWrap"><i data-lucide="sun"></i></span>
+            <span id="themeModeLabel">NIGHT</span>
+          </button>
+
           <button class="icon-btn" id="notifBellBtn" title="Alerts &amp; Warnings">
             <i data-lucide="bell"></i>
             <span class="notif-count-badge hidden" id="notifCountBadge">0</span>
@@ -177,7 +189,6 @@
             <i data-lucide="settings"></i>
           </button>
 
-          <!-- Notification Popover -->
           <div class="notif-popover hidden" id="notifPopover">
             <div class="notif-header">
               <span>SYSTEM ALERTS &amp; WARNINGS</span>
@@ -190,13 +201,12 @@
         </div>
       </header>
 
-      <!-- Explicit Simulated Telemetry Banner -->
+      <!-- Simulated Telemetry Caution Banner -->
       <div class="demo-banner hidden" id="demoBanner">
-        <span>SIMULATED TELEMETRY DEMO ACTIVE — SYNTHETIC FLIGHT DATA IS DISPLAYED INSTEAD OF LIVE ESP32 HARDWARE</span>
+        <span>CAUTION: SIMULATED TELEMETRY DEMO ACTIVE — SYNTHETIC FLIGHT DATA DISPLAYED INSTEAD OF LIVE ESP32 HARDWARE</span>
         <button class="btn btn-sm btn-warning" id="btnDisableDemoBanner">Return to Real Hardware</button>
       </div>
 
-      <!-- Main Dashboard Content -->
       <main class="view-container">
         {% block content %}{% endblock %}
       </main>
@@ -215,7 +225,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn" id="confirmModalCancel">Cancel</button>
-        <button class="btn btn-danger" id="confirmModalOk">Confirm</button>
+        <button class="btn btn-danger btn-guarded" id="confirmModalOk">Confirm</button>
       </div>
     </div>
   </div>
@@ -242,10 +252,10 @@
         <button class="btn btn-sm" id="lightboxClose">&times;</button>
       </div>
       <div class="modal-body" style="align-items:center;">
-        <img id="lightboxImg" src="" alt="Snapshot preview" style="max-width:100%;max-height:65vh;border-radius:4px;border:1px solid var(--border);" />
+        <img id="lightboxImg" src="" alt="Snapshot preview" style="max-width:100%;max-height:65vh;border-radius:3px;border:1px solid var(--panel-border);" />
       </div>
       <div class="modal-footer">
-        <a id="lightboxDownload" class="btn btn-primary" href="#" download>Download Image</a>
+        <a id="lightboxDownload" class="btn btn-momentary" href="#" download>Download Image</a>
         <button class="btn" id="lightboxDone">Close</button>
       </div>
     </div>
@@ -253,6 +263,7 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
+  <script src="{{ url_for('static', filename='js/controls.js') }}"></script>
   <script src="{{ url_for('static', filename='js/telemetry.js') }}"></script>
   <script src="{{ url_for('static', filename='js/camera.js') }}"></script>
   <script src="{{ url_for('static', filename='js/detection.js') }}"></script>

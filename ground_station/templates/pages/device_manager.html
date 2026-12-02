@@ -40,9 +40,9 @@
       </div>
 
       <div class="toolbar-group">
-        <button class="btn btn-sm" id="btnRefreshPorts">Refresh COM Ports</button>
-        <button class="btn btn-sm btn-primary" id="btnSerialConnect">Connect Main ESP32</button>
-        <button class="btn btn-sm btn-danger" id="btnSerialDisconnect">Disconnect Main ESP32</button>
+        <button class="btn btn-sm btn-momentary" id="btnRefreshPorts">Refresh COM Ports</button>
+        <button class="btn btn-sm btn-momentary btn-primary" id="btnSerialConnect">Connect Main ESP32</button>
+        <button class="btn btn-sm btn-guarded" id="btnSerialDisconnect">Disconnect Main ESP32</button>
       </div>
 
       <div class="form-grid" style="margin-top:4px;">
@@ -96,8 +96,8 @@
         </div>
       </div>
       <div class="toolbar-group">
-        <button class="btn btn-sm btn-primary" id="btnCamSerialConnect">Connect CAM USB</button>
-        <button class="btn btn-sm btn-danger" id="btnCamSerialDisconnect">Disconnect CAM USB</button>
+        <button class="btn btn-sm btn-momentary btn-primary" id="btnCamSerialConnect">Connect CAM USB</button>
+        <button class="btn btn-sm btn-guarded" id="btnCamSerialDisconnect">Disconnect CAM USB</button>
         <span class="badge badge-muted mono" id="camSerialConnBadge">DISCONNECTED</span>
         <button class="btn btn-sm" id="btnClearCamConsole">Clear Log</button>
       </div>
@@ -124,9 +124,9 @@
       </div>
       <div class="toolbar-group">
         <button class="btn btn-sm" id="btnDmCamTest">Test Connection</button>
-        <button class="btn btn-sm btn-primary" id="btnDmCamSave">Save Config</button>
-        <button class="btn btn-sm btn-success" id="btnDmCamStart">Start Stream</button>
-        <button class="btn btn-sm btn-danger" id="btnDmCamStop">Stop Stream</button>
+        <button class="btn btn-sm btn-momentary btn-primary" id="btnDmCamSave">Save Config</button>
+        <button class="btn btn-sm btn-momentary btn-success" id="btnDmCamStart">Start Stream</button>
+        <button class="btn btn-sm btn-guarded" id="btnDmCamStop">Stop Stream</button>
       </div>
       <div class="kv-row"><span>Probe / Stream Result</span><strong class="mono" id="dmCamProbeResult">--</strong></div>
     </div>

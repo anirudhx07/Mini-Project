@@ -106,10 +106,10 @@ window.CockpitCamera = {
     const toggleLbl = document.getElementById("ovCamToggleLabel");
     if (toggleBtn && toggleLbl) {
       if (running) {
-        toggleBtn.className = "btn btn-danger";
+        toggleBtn.className = "btn btn-guarded";
         toggleLbl.textContent = "Stop Stream";
       } else {
-        toggleBtn.className = "btn btn-primary";
+        toggleBtn.className = "btn btn-momentary btn-primary";
         toggleLbl.textContent = "Start Stream";
       }
     }
@@ -208,10 +208,12 @@ window.CockpitCamera = {
     const msgEl = document.getElementById("camSensorSupportMsg");
     if (msgEl) msgEl.textContent = "Probing ESP32-CAM HTTP sensor endpoints...";
     const res = await app.api("/api/camera/sensor");
-    const inputs = document.querySelectorAll(".cam-sensor-input");
+    const sensorKnobIds = ["camQuality", "camBrightness", "camContrast", "camGain"];
+    const aecChk = document.getElementById("chkCamAec");
     if (!res.ok) {
       if (msgEl) msgEl.textContent = res.error || "Unable to probe camera sensor capabilities.";
-      inputs.forEach((inp) => (inp.disabled = true));
+      sensorKnobIds.forEach((kid) => window.CockpitControls?.setKnobDisabled(kid, true));
+      if (aecChk) aecChk.disabled = true;
       return;
     }
     const supported = Boolean(res.supported);
@@ -219,13 +221,25 @@ window.CockpitCamera = {
       msgEl.textContent = res.reason || (supported ? "OV2640 controls active." : "Unsupported by connected firmware.");
       msgEl.className = supported ? "notice notice-info" : "notice notice-warning";
     }
-    inputs.forEach((inp) => {
-      inp.disabled = !supported;
-      const varName = inp.dataset.var;
-      if (supported && res.settings && res.settings[varName] !== undefined) {
-        inp.value = res.settings[varName];
+    const varMap = {
+      camQuality: "quality",
+      camBrightness: "brightness",
+      camContrast: "contrast",
+      camGain: "gainceiling",
+    };
+    sensorKnobIds.forEach((kid) => {
+      window.CockpitControls?.setKnobDisabled(kid, !supported);
+      const vn = varMap[kid];
+      if (supported && res.settings && res.settings[vn] !== undefined) {
+        window.CockpitControls?.setKnobValue(kid, res.settings[vn], false);
       }
     });
+    if (aecChk) {
+      aecChk.disabled = !supported;
+      if (supported && res.settings && res.settings.aec !== undefined) {
+        aecChk.checked = Boolean(Number(res.settings.aec));
+      }
+    }
   },
 
   async loadGallery() {
@@ -344,14 +358,20 @@ window.CockpitCamera = {
       if (box) box.innerHTML = `<div class="text-muted">Console cleared. Waiting for ESP32-CAM USB serial lines...</div>`;
     });
 
-    document.querySelectorAll(".cam-sensor-input").forEach((inp) => {
-      inp.addEventListener("change", async () => {
-        const res = await app.api("/api/camera/sensor", {
-          method: "POST",
-          body: JSON.stringify({ var: inp.dataset.var, val: Number(inp.value) }),
-        });
-        app.toast(res.message || res.error, res.ok ? "success" : "warning");
+    const sendSensorVar = async (varName, val) => {
+      const res = await app.api("/api/camera/sensor", {
+        method: "POST",
+        body: JSON.stringify({ var: varName, val: Number(val) }),
       });
+      app.toast(res.message || res.error, res.ok ? "success" : "warning");
+    };
+
+    window.CockpitControls?.onKnobChange("camQuality", (v) => sendSensorVar("quality", v));
+    window.CockpitControls?.onKnobChange("camBrightness", (v) => sendSensorVar("brightness", v));
+    window.CockpitControls?.onKnobChange("camContrast", (v) => sendSensorVar("contrast", v));
+    window.CockpitControls?.onKnobChange("camGain", (v) => sendSensorVar("gainceiling", v));
+    document.getElementById("chkCamAec")?.addEventListener("change", (e) => {
+      sendSensorVar("aec", e.currentTarget.checked ? 1 : 0);
     });
   },
 };

@@ -1,17 +1,17 @@
-<!-- PAGE 4: CAMERA FEED (ESP32-CAM & SNAPSHOT GALLERY) -->
+<!-- PAGE 4: CAMERA FEED (ESP32-CAM SURVEILLANCE DISPLAY & GALLERY) -->
 <section class="view-section" id="view-camera">
   <div class="panel toolbar-panel">
     <div class="toolbar-group">
-      <label class="text-muted" style="font-size:11.5px;">Source:</label>
+      <label class="text-technical" style="font-size:11px;font-weight:700;">SOURCE:</label>
       <select id="camSourceSelect" class="select">
         <option value="esp32cam">ESP32-CAM OV2640 (Wi-Fi MJPEG)</option>
         <option value="webcam">Laptop Webcam</option>
       </select>
-      <button class="btn btn-sm btn-primary" id="btnCamStart">Start Stream</button>
-      <button class="btn btn-sm btn-danger" id="btnCamStop">Stop Stream</button>
+      <button class="btn btn-sm btn-momentary btn-primary" id="btnCamStart">Start Stream</button>
+      <button class="btn btn-sm btn-guarded" id="btnCamStop">Stop Stream</button>
       <button class="btn btn-sm" id="btnCamReconnect">Reconnect</button>
       <button class="btn btn-sm" id="btnCamFullscreen">Fullscreen</button>
-      <button class="btn btn-sm" id="btnCamCapture">Capture Snapshot</button>
+      <button class="btn btn-sm btn-momentary" id="btnCamCapture">Snapshot</button>
       <button class="btn btn-sm" data-nav="devices">Device Manager</button>
     </div>
     <div class="toolbar-group">
@@ -24,19 +24,19 @@
   <div class="notice notice-critical hidden" id="camErrorNotice"></div>
 
   <div class="grid-split-right">
-    <!-- Live Stream Viewport -->
+    <!-- Recessed Aircraft Surveillance Display -->
     <div class="panel">
       <div class="panel-header">
-        <span class="panel-title" id="camStageTitle"><i data-lucide="video"></i> ESP32-CAM OV2640 Stream</span>
-        <span class="mono text-muted" id="camFeedMeta" style="font-size:11px;">0 FPS</span>
+        <span class="panel-title" id="camStageTitle"><i data-lucide="video"></i> ESP32-CAM OV2640 Surveillance Feed</span>
+        <span class="mono text-accent" id="camFeedMeta" style="font-size:11.5px;">0 FPS</span>
       </div>
       <div class="video-frame-box" id="camVideoContainer" style="min-height:390px;">
         <img id="camLiveImg" class="hidden" alt="Live Camera Stream" />
-        <div class="video-placeholder" id="camFeedPlaceholder">Camera Stream Stopped — Click Start Stream to connect</div>
+        <div class="video-placeholder" id="camFeedPlaceholder">CAMERA OFFLINE — CLICK START STREAM TO CONNECT</div>
       </div>
     </div>
 
-    <!-- Right Column: Live Camera Status + Firmware Sensor Controls -->
+    <!-- Right Column: Live Camera Status + Rotary OV2640 Sensor Knobs -->
     <div style="display:flex;flex-direction:column;gap:12px;">
       <div class="panel">
         <div class="panel-header"><span class="panel-title"><i data-lucide="info"></i> Live Camera Status</span></div>
@@ -54,29 +54,39 @@
 
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title"><i data-lucide="sliders"></i> OV2640 Sensor Controls</span>
+          <span class="panel-title"><i data-lucide="sliders"></i> OV2640 Rotary Sensor Panel</span>
           <button class="btn btn-sm" id="btnProbeCamSensor">Probe Firmware</button>
         </div>
         <div class="notice notice-info" id="camSensorSupportMsg" style="font-size:11.5px;">
-          Click "Probe Firmware" or start stream to check whether connected ESP32-CAM firmware supports /control.
+          Click "Probe Firmware" or start stream to inspect connected ESP32-CAM HTTP sensor support.
         </div>
-        <div class="form-grid" id="camSensorControlsGrid">
-          <div class="form-field">
-            <label>JPEG Quality (10-63)</label>
-            <input type="number" class="input cam-sensor-input" data-var="quality" min="10" max="63" value="12" disabled />
+        <div class="toolbar-group" style="gap:9px;flex-wrap:wrap;" id="camSensorControlsGrid">
+          <div class="av-knob-wrap" data-knob-id="camQuality" data-var="quality" data-min="10" data-max="63" data-step="1" data-value="12" data-disabled="true">
+            <div class="av-knob-dial" role="slider" tabindex="-1" aria-label="JPEG Quality"><div class="av-knob-cap"></div></div>
+            <div class="av-knob-meta"><span class="av-knob-title">Quality</span><span class="av-knob-val">12</span></div>
           </div>
-          <div class="form-field">
-            <label>Brightness (-2..2)</label>
-            <input type="number" class="input cam-sensor-input" data-var="brightness" min="-2" max="2" value="0" disabled />
+
+          <div class="av-knob-wrap" data-knob-id="camBrightness" data-var="brightness" data-min="-2" data-max="2" data-step="1" data-value="0" data-disabled="true">
+            <div class="av-knob-dial" role="slider" tabindex="-1" aria-label="Brightness"><div class="av-knob-cap"></div></div>
+            <div class="av-knob-meta"><span class="av-knob-title">Bright</span><span class="av-knob-val">0</span></div>
           </div>
-          <div class="form-field">
-            <label>Contrast (-2..2)</label>
-            <input type="number" class="input cam-sensor-input" data-var="contrast" min="-2" max="2" value="0" disabled />
+
+          <div class="av-knob-wrap" data-knob-id="camContrast" data-var="contrast" data-min="-2" data-max="2" data-step="1" data-value="0" data-disabled="true">
+            <div class="av-knob-dial" role="slider" tabindex="-1" aria-label="Contrast"><div class="av-knob-cap"></div></div>
+            <div class="av-knob-meta"><span class="av-knob-title">Contrast</span><span class="av-knob-val">0</span></div>
           </div>
-          <div class="form-field">
-            <label>Saturation (-2..2)</label>
-            <input type="number" class="input cam-sensor-input" data-var="saturation" min="-2" max="2" value="0" disabled />
+
+          <div class="av-knob-wrap" data-knob-id="camGain" data-var="gainceiling" data-min="0" data-max="6" data-step="1" data-value="0" data-disabled="true">
+            <div class="av-knob-dial" role="slider" tabindex="-1" aria-label="Camera Gain"><div class="av-knob-cap"></div></div>
+            <div class="av-knob-meta"><span class="av-knob-title">Gain</span><span class="av-knob-val">0</span></div>
           </div>
+
+          <label class="av-toggle" title="OV2640 Auto Exposure Control">
+            <input type="checkbox" id="chkCamAec" data-var="aec" disabled />
+            <span class="av-toggle-housing"><span class="av-toggle-bat"></span></span>
+            <span class="av-toggle-led"></span>
+            <span class="av-toggle-label">Auto Exp</span>
+          </label>
         </div>
       </div>
     </div>

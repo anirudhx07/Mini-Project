@@ -48,6 +48,11 @@ window.CockpitDetection = {
       }
     }
 
+    const chkDet = document.getElementById("chkDetEnable");
+    if (chkDet && document.activeElement !== chkDet) {
+      chkDet.checked = running;
+    }
+
     const img = document.getElementById("detFeedImg");
     const ph = document.getElementById("detFeedPlaceholder");
     if (running && !this.streaming) {
@@ -112,42 +117,44 @@ window.CockpitDetection = {
 
   bindControls() {
     const app = window.CockpitApp;
-    const confSlider = document.getElementById("detConfSlider");
-    const confVal = document.getElementById("detConfVal");
-    confSlider?.addEventListener("input", () => {
-      if (confVal) confVal.textContent = Number(confSlider.value).toFixed(2);
-    });
-    confSlider?.addEventListener("change", async () => {
+    window.CockpitControls?.onKnobChange("detConf", async (val) => {
       await app.api("/api/detection/config", {
         method: "POST",
-        body: JSON.stringify({ confidence: Number(confSlider.value) }),
+        body: JSON.stringify({ confidence: Number(val) }),
       });
     });
 
-    document.getElementById("detFrameSkip")?.addEventListener("change", async (e) => {
+    window.CockpitControls?.onKnobChange("detSkip", async (val) => {
       await app.api("/api/detection/config", {
         method: "POST",
-        body: JSON.stringify({ frame_skip: Number(e.target.value) }),
+        body: JSON.stringify({ frame_skip: Number(val) }),
       });
     });
 
-    document.getElementById("btnDetStart")?.addEventListener("click", async () => {
+    const startDet = async () => {
       const res = await app.api("/api/detection/start", {
         method: "POST",
         body: JSON.stringify({
-          confidence: Number(confSlider?.value || 0.45),
+          confidence: Number(document.getElementById("detConfSlider")?.value || 0.45),
           frame_skip: Number(document.getElementById("detFrameSkip")?.value || 2),
         }),
       });
       if (res.detection) this.applyStatus(res.detection);
       app.toast(res.ok ? res.message : res.error || res.message, res.ok ? "success" : "warning");
-    });
+    };
 
-    document.getElementById("btnDetStop")?.addEventListener("click", async () => {
+    const stopDet = async () => {
       const res = await app.api("/api/detection/stop", { method: "POST" });
       if (res.detection) this.applyStatus(res.detection);
       app.toast("Object detection stopped", "info");
+    };
+
+    document.getElementById("chkDetEnable")?.addEventListener("change", (e) => {
+      if (e.currentTarget.checked) startDet();
+      else stopDet();
     });
+    document.getElementById("btnDetStart")?.addEventListener("click", startDet);
+    document.getElementById("btnDetStop")?.addEventListener("click", stopDet);
 
     document.getElementById("btnDetCapture")?.addEventListener("click", async () => {
       const res = await app.api("/api/detection/capture", { method: "POST" });

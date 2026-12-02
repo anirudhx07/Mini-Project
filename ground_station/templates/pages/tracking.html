@@ -2,11 +2,18 @@
 <section class="view-section" id="view-tracking">
   <div class="panel toolbar-panel">
     <div class="toolbar-group">
-      <button class="btn btn-sm btn-primary" id="btnTrkStart">Start Tracking</button>
-      <button class="btn btn-sm btn-danger" id="btnTrkStop">Stop Tracking</button>
+      <label class="av-toggle" title="Engage / Disengage Multi-Object Tracking">
+        <input type="checkbox" id="chkTrkEnable" />
+        <span class="av-toggle-housing"><span class="av-toggle-bat"></span></span>
+        <span class="av-toggle-led"></span>
+        <span class="av-toggle-label">Object Tracking</span>
+      </label>
+
+      <button class="btn btn-sm btn-momentary btn-primary" id="btnTrkStart">Start Tracking</button>
+      <button class="btn btn-sm btn-guarded" id="btnTrkStop">Stop Tracking</button>
       <button class="btn btn-sm" id="btnTrkAutoLock">Auto-Lock Top Target</button>
-      <button class="btn btn-sm" id="btnTrkReset">Reset Target</button>
-      <button class="btn btn-sm" id="btnTrkCapture">Save Tracked Frame</button>
+      <button class="btn btn-sm btn-guarded" id="btnTrkReset">Reset</button>
+      <button class="btn btn-sm btn-momentary" id="btnTrkCapture">Snapshot</button>
     </div>
     <div class="toolbar-group">
       <span class="badge badge-muted mono" id="trkStatusBadge">IDLE</span>
@@ -25,7 +32,7 @@
       </div>
       <div class="video-frame-box" style="min-height:380px;">
         <img id="trkFeedImg" class="hidden" alt="Object Tracking Stream" />
-        <div class="video-placeholder" id="trkFeedPlaceholder">Object Tracking Stopped — Click Start Tracking when camera &amp; model are ready</div>
+        <div class="video-placeholder" id="trkFeedPlaceholder">OBJECT TRACKING IDLE — START CAMERA &amp; ENGAGE TRACKING</div>
       </div>
     </div>
 
