@@ -1,0 +1,73 @@
+<!-- PAGE 10: AI & COMPUTE MONITOR -->
+<section class="view-section" id="view-ai_compute">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="panel-title"><i data-lucide="cpu"></i> AI &amp; Compute Acceleration Diagnostics</span>
+      <span class="badge badge-muted mono" id="aiCompActiveBadge">IDLE</span>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-sm btn-primary" id="btnRefreshGpu">Refresh GPU &amp; Compute Status</button>
+    </div>
+  </div>
+
+  <div class="notice notice-warning hidden" id="aiCompModelWarning"></div>
+
+  <div class="grid-3">
+    <!-- YOLOv8 Model Status -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="box"></i> YOLOv8 Model Status</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>Model Path</span><strong class="mono" id="aiCompModelPath">--</strong></div>
+        <div class="kv-row"><span>Model File Present</span><strong class="mono" id="aiCompModelExists">--</strong></div>
+        <div class="kv-row"><span>Model Loaded</span><strong class="mono" id="aiCompModelLoaded">--</strong></div>
+        <div class="kv-row"><span>Confidence Threshold</span><strong class="mono" id="aiCompConf">--</strong></div>
+        <div class="kv-row"><span>Frame Skip</span><strong class="mono" id="aiCompSkip">--</strong></div>
+        <div class="kv-row"><span>Active Device</span><strong class="mono text-accent" id="aiCompDevice">--</strong></div>
+      </div>
+    </div>
+
+    <!-- Compute Hardware Status -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="zap"></i> CPU, RAM &amp; CUDA GPU</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>CPU Architecture</span><strong class="mono" id="aiCompCpuName" style="font-size:11px;">--</strong></div>
+        <div class="kv-row"><span>CPU Utilization</span><strong class="mono" id="aiCompCpuPct">-- %</strong></div>
+        <div class="kv-row"><span>System Memory</span><strong class="mono" id="aiCompRam">-- / -- GB</strong></div>
+        <div class="kv-row"><span>PyTorch Version</span><strong class="mono" id="aiCompTorch">--</strong></div>
+        <div class="kv-row"><span>CUDA Available</span><strong class="mono" id="aiCompCuda">--</strong></div>
+        <div class="kv-row"><span>GPU Device</span><strong class="mono" id="aiCompGpuName">--</strong></div>
+        <div class="kv-row"><span>GPU Util / VRAM</span><strong class="mono" id="aiCompGpuUtil">--</strong></div>
+      </div>
+    </div>
+
+    <!-- Active Workloads & Configuration -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="layers"></i> Active AI Workloads</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>Detection Engine</span><strong class="mono" id="aiWorkDet">--</strong></div>
+        <div class="kv-row"><span>Detection FPS / Inf</span><strong class="mono" id="aiWorkDetMetrics">--</strong></div>
+        <div class="kv-row"><span>Tracking Engine</span><strong class="mono" id="aiWorkTrk">--</strong></div>
+        <div class="kv-row"><span>Tracking FPS / Target</span><strong class="mono" id="aiWorkTrkMetrics">--</strong></div>
+        <div class="kv-row"><span>Camouflage Analyzer</span><strong class="mono" id="aiWorkCamo">BASELINE</strong></div>
+      </div>
+
+      <div class="form-grid" style="margin-top:4px;">
+        <div class="form-field full-span">
+          <label>Quick Model Path</label>
+          <input type="text" id="aiCompModelInput" class="input" value="models/yolov8n.pt" />
+        </div>
+        <div class="form-field">
+          <label>Preferred Compute</label>
+          <select id="aiCompDevSelect" class="select">
+            <option value="auto">Auto (CUDA if available)</option>
+            <option value="cuda">CUDA GPU</option>
+            <option value="cpu">CPU Only</option>
+          </select>
+        </div>
+        <div class="form-field" style="justify-content:flex-end;">
+          <button class="btn btn-sm btn-primary" id="btnAiApplyConfig">Apply Model &amp; Device</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

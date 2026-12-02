@@ -1,47 +1,57 @@
-/* COCKPIT Camouflage Visual Analysis Controller */
+/* COCKPIT Baseline Camouflage & Saliency Analysis Controller */
 
 window.CockpitCamouflage = {
-  applyStatus(camo) {
-    if (!camo) return;
-    document.getElementById("camoModeBadge").textContent = camo.active_mode || "BASELINE VISUAL ANALYSIS";
-    document.getElementById("camoModelBadge").textContent = `TRAINED MODEL: ${camo.trained_model_status || "NOT CONFIGURED"}`;
-  },
-
-  init() {
+  bindControls() {
+    const app = window.CockpitApp;
     const slider = document.getElementById("camoSensSlider");
-    const label = document.getElementById("camoSensVal");
+    const valEl = document.getElementById("camoSensVal");
     slider?.addEventListener("input", () => {
-      label.textContent = parseFloat(slider.value).toFixed(2);
+      if (valEl) valEl.textContent = Number(slider.value).toFixed(2);
     });
 
     document.getElementById("btnCamoAnalyze")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/camouflage/analyze", {
+      const sensitivity = Number(slider?.value || 0.6);
+      const saveResult = Boolean(document.getElementById("camoSaveChk")?.checked);
+      app.toast("Running baseline camouflage analysis...", "info");
+
+      const res = await app.api("/api/camouflage/analyze", {
         method: "POST",
-        body: JSON.stringify({ sensitivity: parseFloat(slider.value), save_result: true }),
+        body: JSON.stringify({ sensitivity, save_result: saveResult }),
       });
+
       if (!res.ok) {
-        window.CockpitApp.toast(res.error || "Camouflage analysis failed", "error");
+        app.toast(res.error || "Camouflage analysis failed", "error");
         return;
       }
 
       const a = res.analysis;
-      document.getElementById("camoDisclaimer").textContent = a.disclaimer;
-      document.getElementById("camoResultMeta").textContent = `${a.region_count} suspicious regions • ${a.processing_ms} ms`;
+      document.getElementById("camoTypeBadge") && (document.getElementById("camoTypeBadge").textContent = a.analysis_type || "BASELINE_VISUAL_ANALYSIS");
+      document.getElementById("camoModelBadge") && (document.getElementById("camoModelBadge").textContent = a.trained_model_status || "MODEL_NOT_CONFIGURED");
+      document.getElementById("camoMethodNote") && (document.getElementById("camoMethodNote").textContent = a.disclaimer || "");
+
+      const maxArea = (a.regions || []).reduce((acc, r) => Math.max(acc, Number(r.area_px || 0)), 0);
+      document.getElementById("camoRegions") && (document.getElementById("camoRegions").textContent = String(a.region_count || 0));
+      document.getElementById("camoLargestArea") && (document.getElementById("camoLargestArea").textContent = `${maxArea} px²`);
+      document.getElementById("camoProcMs") && (document.getElementById("camoProcMs").textContent = `${a.processing_ms || 0} ms`);
+      document.getElementById("camoSavedFile") && (document.getElementById("camoSavedFile").textContent = a.analyzed_file || "Not saved");
 
       const origImg = document.getElementById("camoOrigImg");
-      const anaImg = document.getElementById("camoAnaImg");
-      origImg.src = `data:image/jpeg;base64,${a.original_b64}`;
-      anaImg.src = `data:image/jpeg;base64,${a.analyzed_b64}`;
-      origImg.classList.remove("hidden");
-      anaImg.classList.remove("hidden");
-      document.getElementById("camoOrigPlaceholder").classList.add("hidden");
-      document.getElementById("camoAnaPlaceholder").classList.add("hidden");
+      const origPh = document.getElementById("camoOrigPlaceholder");
+      const outImg = document.getElementById("camoOutImg");
+      const outPh = document.getElementById("camoOutPlaceholder");
 
-      window.CockpitApp.toast(`Analysis complete (${a.region_count} regions, ${a.processing_ms} ms)`, "success");
+      if (origImg && origPh && a.original_b64) {
+        origImg.src = `data:image/jpeg;base64,${a.original_b64}`;
+        origImg.classList.remove("hidden");
+        origPh.classList.add("hidden");
+      }
+      if (outImg && outPh && a.analyzed_b64) {
+        outImg.src = `data:image/jpeg;base64,${a.analyzed_b64}`;
+        outImg.classList.remove("hidden");
+        outPh.classList.add("hidden");
+      }
+
+      app.toast(`Analysis complete (${a.region_count} region${a.region_count === 1 ? "" : "s"} flagged)`, "success");
     });
   },
 };
-
-document.addEventListener("DOMContentLoaded", () => {
-  window.CockpitCamouflage.init();
-});

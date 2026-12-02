@@ -120,6 +120,46 @@ def serve_capture(filename: str):
     return send_from_directory(str(cm.captures_dir), filename)
 
 
+@camera_bp.get("/api/camera/captures")
+def list_camera_captures():
+    cm = current_app.extensions["camera_manager"]
+    items = cm.list_captures()
+    return jsonify({"ok": True, "captures": items, "count": len(items)})
+
+
+@camera_bp.get("/api/camera/captures/<path:filename>/download")
+def download_camera_capture(filename: str):
+    cm = current_app.extensions["camera_manager"]
+    return send_from_directory(str(cm.captures_dir), filename, as_attachment=True)
+
+
+@camera_bp.delete("/api/camera/captures/<path:filename>")
+def delete_camera_capture(filename: str):
+    cm = current_app.extensions["camera_manager"]
+    ok, msg = cm.delete_capture(filename)
+    if not ok:
+        return jsonify({"ok": False, "error": msg}), 404
+    return jsonify({"ok": True, "message": msg})
+
+
+@camera_bp.get("/api/camera/sensor")
+def get_camera_sensor_caps():
+    cm = current_app.extensions["camera_manager"]
+    caps = cm.probe_sensor_capabilities()
+    return jsonify({"ok": True, **caps})
+
+
+@camera_bp.post("/api/camera/sensor")
+def set_camera_sensor_param():
+    cm = current_app.extensions["camera_manager"]
+    body = request.get_json(silent=True) or {}
+    var = body.get("var", "")
+    val = body.get("val", None)
+    ok, msg, details = cm.set_sensor_param(var, val)
+    status_code = 200 if ok else 400
+    return jsonify({"ok": ok, "message": msg, "details": details}), status_code
+
+
 @camera_bp.get("/api/camera/serial/status")
 def cam_serial_status():
     csm = current_app.extensions["cam_serial_monitor"]

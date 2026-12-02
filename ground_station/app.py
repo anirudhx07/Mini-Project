@@ -40,7 +40,10 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
     socketio.init_app(app)
 
     event_logger = EventLogger(config_cls.DATABASE_PATH, socketio=socketio)
-    system_monitor = SystemMonitor()
+    system_monitor = SystemMonitor(
+        captures_dir=config_cls.CAPTURES_DIR,
+        db_path=config_cls.DATABASE_PATH,
+    )
     telemetry_manager = TelemetryManager(
         timeout_sec=config_cls.ESP32_TIMEOUT_SEC,
         history_size=config_cls.TELEMETRY_HISTORY_SIZE,
@@ -74,6 +77,7 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
         auto_reconnect=config_cls.CAMERA_AUTO_RECONNECT,
         connect_timeout=config_cls.CAMERA_CONNECT_TIMEOUT,
         event_logger=event_logger,
+        socketio=socketio,
     )
     detection_engine = DetectionEngine(
         camera_manager=camera_manager,
@@ -111,7 +115,11 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
     )
     app.extensions["telemetry_simulator"] = telemetry_simulator
     app.extensions["camera_manager"] = camera_manager
-    cam_serial_monitor = CamSerialMonitor(default_baudrate=config_cls.SERIAL_BAUDRATE, event_logger=event_logger)
+    cam_serial_monitor = CamSerialMonitor(
+        default_baudrate=config_cls.SERIAL_BAUDRATE,
+        event_logger=event_logger,
+        socketio=socketio,
+    )
     app.extensions["cam_serial_monitor"] = cam_serial_monitor
     app.extensions["detection_engine"] = detection_engine
     app.extensions["tracking_engine"] = tracking_engine
@@ -130,6 +138,8 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
     @socketio.on("connect")
     def on_ws_connect():
         socketio.emit("telemetry_update", telemetry_manager.get_state())
+        socketio.emit("camera_status_update", camera_manager.get_status())
+        socketio.emit("cam_serial_update", cam_serial_monitor.get_status())
 
     def shutdown_services():
         telemetry_simulator.stop()
@@ -139,10 +149,12 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
         cam_serial_monitor.disconnect()
         serial_receiver.disconnect()
         udp_receiver.stop()
+        event_logger.end_mission()
 
     app.extensions["shutdown_fn"] = shutdown_services
 
     if start_background:
+        event_logger.start_mission("COCKPIT Flight Session")
         if app.extensions["comm_mode"] == "UDP_WIFI":
             udp_receiver.start()
         elif config_cls.SERIAL_PORT:

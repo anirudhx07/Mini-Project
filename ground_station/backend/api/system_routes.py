@@ -1,6 +1,10 @@
 """System Status, Settings, Diagnostics, and Mission Logs API Routes."""
 
+import json
+import os
+import platform
 from flask import Blueprint, Response, current_app, jsonify, request
+from backend.telemetry.serial_receiver import get_reserved_ports, list_serial_ports
 
 
 system_bp = Blueprint("system_api", __name__)
@@ -17,7 +21,7 @@ def overall_status():
     sr = current_app.extensions["serial_receiver"]
     csm = current_app.extensions["cam_serial_monitor"]
     mon = current_app.extensions["system_monitor"]
-    comm_mode = current_app.extensions.get("comm_mode", "UDP_WIFI")
+    comm_mode = current_app.extensions.get("comm_mode", "USB_SERIAL")
 
     tel_state = tm.get_state()
     tel_state["comm_mode"] = comm_mode
@@ -27,6 +31,8 @@ def overall_status():
         "app": "COCKPIT",
         "backend": "ONLINE",
         "comm_mode": comm_mode,
+        "history_size": tm.history_size,
+        "active_mission_id": current_app.extensions["event_logger"].get_active_mission_id(),
         "serial": sr.get_status(),
         "cam_serial": csm.get_status(),
         "udp_listening": udp.is_running(),
@@ -84,6 +90,7 @@ def get_logs():
     search = request.args.get("search", "")
     category = request.args.get("category", "")
     level = request.args.get("level", "")
+    mission_id = request.args.get("mission_id", "")
     date_from = request.args.get("date_from", "")
     date_to = request.args.get("date_to", "")
     try:
@@ -95,11 +102,12 @@ def get_logs():
         search=search,
         category=category,
         level=level,
+        mission_id=mission_id,
         date_from=date_from,
         date_to=date_to,
         limit=limit,
     )
-    return jsonify({"ok": True, "logs": rows, "count": len(rows)})
+    return jsonify({"ok": True, "logs": rows, "count": len(rows), "active_mission_id": logger.get_active_mission_id()})
 
 
 @system_bp.get("/api/logs/export")
@@ -116,6 +124,24 @@ def export_logs_csv():
         csv_data,
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=cockpit_mission_logs.csv"},
+    )
+
+
+@system_bp.get("/api/logs/export/json")
+def export_logs_json():
+    logger = current_app.extensions["event_logger"]
+    rows = logger.export_json(
+        search=request.args.get("search", ""),
+        category=request.args.get("category", ""),
+        level=request.args.get("level", ""),
+        mission_id=request.args.get("mission_id", ""),
+        date_from=request.args.get("date_from", ""),
+        date_to=request.args.get("date_to", ""),
+    )
+    return Response(
+        json.dumps({"missions": logger.list_missions(), "logs": rows}, indent=2),
+        mimetype="application/json",
+        headers={"Content-Disposition": "attachment; filename=cockpit_mission_logs.json"},
     )
 
 
@@ -197,3 +223,130 @@ def update_settings():
 
     logger.log("SYSTEM", "System settings updated via dashboard", level="INFO")
     return jsonify({"ok": True, "message": "Settings applied"})
+
+
+@system_bp.get("/api/missions")
+def list_missions():
+    logger = current_app.extensions["event_logger"]
+    missions = logger.list_missions()
+    return jsonify({
+        "ok": True,
+        "active_mission_id": logger.get_active_mission_id(),
+        "missions": missions,
+    })
+
+
+@system_bp.post("/api/missions/start")
+def start_mission():
+    logger = current_app.extensions["event_logger"]
+    body = request.get_json(silent=True) or {}
+    notes = str(body.get("notes", "")).strip() or "Operator Mission Session"
+    mission = logger.start_mission(notes=notes)
+    return jsonify({"ok": True, "mission": mission, "active_mission_id": mission["mission_id"]})
+
+
+@system_bp.post("/api/missions/end")
+def end_mission():
+    logger = current_app.extensions["event_logger"]
+    body = request.get_json(silent=True) or {}
+    mid = body.get("mission_id")
+    ended = logger.end_mission(mission_id=mid)
+    return jsonify({"ok": True, "mission": ended, "active_mission_id": logger.get_active_mission_id()})
+
+
+@system_bp.get("/api/missions/<mission_id>")
+def get_mission_details(mission_id: str):
+    logger = current_app.extensions["event_logger"]
+    details = logger.get_mission_details(mission_id)
+    if not details:
+        return jsonify({"ok": False, "error": f"Mission '{mission_id}' not found"}), 404
+    return jsonify({"ok": True, "mission": details})
+
+
+@system_bp.delete("/api/missions/<mission_id>")
+def delete_mission(mission_id: str):
+    logger = current_app.extensions["event_logger"]
+    ok = logger.delete_mission(mission_id)
+    if not ok:
+        return jsonify({"ok": False, "error": f"Mission '{mission_id}' not found"}), 404
+    return jsonify({"ok": True, "deleted_mission_id": mission_id})
+
+
+@system_bp.post("/api/system/refresh_gpu")
+def refresh_gpu_status():
+    mon = current_app.extensions["system_monitor"]
+    det = current_app.extensions["detection_engine"]
+    info = mon.get_info(include_live_gpu=True)
+    return jsonify({
+        "ok": True,
+        "system": info,
+        "detection": det.get_status(),
+    })
+
+
+@system_bp.get("/api/diagnostics")
+def system_diagnostics():
+    tm = current_app.extensions["telemetry_manager"]
+    sr = current_app.extensions["serial_receiver"]
+    udp = current_app.extensions["udp_receiver"]
+    cm = current_app.extensions["camera_manager"]
+    csm = current_app.extensions["cam_serial_monitor"]
+    det = current_app.extensions["detection_engine"]
+    trk = current_app.extensions["tracking_engine"]
+    camo = current_app.extensions["camouflage_analyzer"]
+    mon = current_app.extensions["system_monitor"]
+    logger = current_app.extensions["event_logger"]
+
+    t_state = tm.get_state()
+    sr_state = sr.get_status()
+    cam_state = cm.get_status()
+    csm_state = csm.get_status()
+    det_state = det.get_status()
+    trk_state = trk.get_status()
+    sys_info = mon.get_info()
+    reserved = get_reserved_ports()
+    ports = list_serial_ports()
+
+    issues = []
+    if not sr_state.get("connected") and not t_state.get("status") == "CONNECTED":
+        issues.append({"subsystem": "MAIN ESP32", "severity": "INFO", "detail": "USB Serial disconnected"})
+    if t_state.get("mpu6050_status") == "BAD_PACKET":
+        issues.append({"subsystem": "MPU6050", "severity": "ERROR", "detail": t_state.get("last_error") or "Malformed telemetry packet"})
+    if cam_state.get("status") == "ERROR":
+        issues.append({"subsystem": "CAMERA", "severity": "ERROR", "detail": cam_state.get("error") or "Stream error"})
+    if det_state.get("error"):
+        issues.append({"subsystem": "AI ENGINE", "severity": "ERROR", "detail": det_state.get("error")})
+
+    return jsonify({
+        "ok": True,
+        "issues": issues,
+        "hardware": {
+            "main_esp32_serial": sr_state,
+            "telemetry": {
+                "status": t_state.get("status"),
+                "mpu6050_status": t_state.get("mpu6050_status"),
+                "rate_hz": t_state.get("rate_hz"),
+                "packet_count": t_state.get("packet_count"),
+                "invalid_count": t_state.get("invalid_count"),
+                "last_packet_ts": t_state.get("last_packet_ts"),
+                "last_error": t_state.get("last_error"),
+            },
+            "udp": {"running": udp.is_running(), "host": udp.host, "port": udp.port},
+            "esp32_cam_serial": csm_state,
+            "camera": cam_state,
+            "com_ports": ports,
+            "reserved_ports": reserved,
+        },
+        "software": {
+            "python_version": platform.python_version(),
+            "platform": platform.platform(),
+            "comm_mode": current_app.extensions.get("comm_mode", "USB_SERIAL"),
+            "detection": det_state,
+            "tracking": trk_state,
+            "camouflage": camo.get_status(),
+            "yolo_model_exists": os.path.exists(det.model_path),
+            "active_mission_id": logger.get_active_mission_id(),
+            "websocket_active": True,
+        },
+        "system": sys_info,
+    })

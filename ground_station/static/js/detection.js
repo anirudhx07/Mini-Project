@@ -1,4 +1,4 @@
-/* COCKPIT YOLO Object Detection Controller */
+/* COCKPIT YOLOv8 Object Detection Controller */
 
 window.CockpitDetection = {
   streaming: false,
@@ -6,99 +6,146 @@ window.CockpitDetection = {
   applyStatus(det) {
     if (!det) return;
     const running = Boolean(det.running);
-    const meta = document.getElementById("detMetricsMeta");
-    const countBadge = document.getElementById("detCountBadge");
-    if (meta) {
-      meta.textContent = `${running ? "RUNNING" : det.model_status} • ${det.device} • ${det.inference_ms} ms • ${det.fps} FPS`;
-    }
-    if (countBadge) countBadge.textContent = det.detection_count || 0;
-
-    const liveImg = document.getElementById("detLiveImg");
-    const ph = document.getElementById("detLivePlaceholder");
-    const msgEl = document.getElementById("detPlaceholderMsg");
-    if (msgEl && det.error) msgEl.textContent = det.error;
-
-    if (running && !this.streaming) {
-      liveImg.src = `/api/detection/stream?t=${Date.now()}`;
-      liveImg.classList.remove("hidden");
-      ph.classList.add("hidden");
-      this.streaming = true;
-    } else if (!running && this.streaming) {
-      liveImg.removeAttribute("src");
-      liveImg.classList.add("hidden");
-      ph.classList.remove("hidden");
-      this.streaming = false;
+    const badge = document.getElementById("detStatusBadge");
+    if (badge) {
+      badge.textContent = running ? "RUNNING" : det.model_loaded ? "IDLE" : det.model_status || "UNAVAILABLE";
+      badge.className = running ? "badge badge-success mono" : det.model_loaded ? "badge badge-muted mono" : "badge badge-warning mono";
     }
 
-    const tbody = document.getElementById("detTableBody");
-    if (tbody) {
-      const list = det.detections || [];
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="3" class="text-muted">${running ? "No objects detected" : "Detection inactive"}</td></tr>`;
+    const ovBadge = document.getElementById("ovAiBadge");
+    const ovDev = document.getElementById("ovAiDevice");
+    const ovInf = document.getElementById("ovAiInf");
+    if (ovBadge && !window.CockpitTracking?.lastRunning) {
+      ovBadge.textContent = running ? "PROCESSING" : det.model_loaded ? "IDLE" : "NO MODEL";
+      ovBadge.className = running ? "badge badge-success mono" : "badge badge-muted mono";
+    }
+    if (ovDev) ovDev.textContent = det.device || "--";
+    if (ovInf && running) {
+      ovInf.innerHTML = `Inference: ${det.inference_ms || 0} ms | Targets: <span id="ovAiCount">${det.detection_count || 0}</span>`;
+    }
+
+    document.getElementById("detDeviceBadge") && (document.getElementById("detDeviceBadge").textContent = `DEVICE: ${det.device || "--"}`);
+    document.getElementById("detInfBadge") && (document.getElementById("detInfBadge").textContent = `${det.inference_ms || 0} ms`);
+    document.getElementById("detCountBadge") && (document.getElementById("detCountBadge").textContent = String(det.detection_count || 0));
+
+    const warn = document.getElementById("detUnavailableMsg");
+    if (warn) {
+      if (det.error) {
+        warn.textContent = det.error;
+        warn.classList.remove("hidden");
+      } else if (!det.model_loaded && det.model_status === "MODEL_MISSING") {
+        warn.textContent = `YOLO model not found at "${det.model_path}". Place YOLOv8 weights at that path or update AI Engine Settings.`;
+        warn.classList.remove("hidden");
       } else {
-        tbody.innerHTML = list
-          .map(
-            (d) => `<tr>
-              <td>${window.CockpitApp.escapeHtml(d.class_name)}</td>
-              <td>${d.confidence}%</td>
-              <td>[${d.bbox.join(", ")}]</td>
-            </tr>`
-          )
+        warn.textContent = "";
+        warn.classList.add("hidden");
+      }
+    }
+
+    const img = document.getElementById("detFeedImg");
+    const ph = document.getElementById("detFeedPlaceholder");
+    if (running && !this.streaming) {
+      this.streaming = true;
+      if (img && ph) {
+        img.src = `/api/detection/stream?t=${Date.now()}`;
+        img.classList.remove("hidden");
+        ph.classList.add("hidden");
+      }
+    } else if (!running && this.streaming) {
+      this.streaming = false;
+      if (img && ph) {
+        img.removeAttribute("src");
+        img.classList.add("hidden");
+        ph.classList.remove("hidden");
+      }
+    }
+
+    this.renderDetections(det.detections || []);
+    window.CockpitApp?.updateTopAiPill();
+  },
+
+  renderDetections(items) {
+    const app = window.CockpitApp;
+    const summaryEl = document.getElementById("detClassSummary");
+    const tbody = document.getElementById("detObjectsBody");
+
+    if (summaryEl) {
+      if (!items.length) {
+        summaryEl.innerHTML = `<span class="text-muted" style="font-size:12px;">No active detections.</span>`;
+      } else {
+        const counts = {};
+        items.forEach((d) => {
+          counts[d.class_name] = (counts[d.class_name] || 0) + 1;
+        });
+        summaryEl.innerHTML = Object.entries(counts)
+          .map(([cls, cnt]) => `<span class="badge badge-info mono">${app.escapeHtml(cls)}: ${cnt}</span>`)
+          .join("");
+      }
+    }
+
+    if (tbody) {
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-muted">No objects detected in current frame.</td></tr>`;
+      } else {
+        tbody.innerHTML = items
+          .map((d) => {
+            const [x1, y1, x2, y2] = d.bbox || [0, 0, 0, 0];
+            const cx = Math.round((x1 + x2) / 2);
+            const cy = Math.round((y1 + y2) / 2);
+            return `<tr>
+              <td><strong>${app.escapeHtml(d.class_name)}</strong></td>
+              <td class="mono">${d.confidence}%</td>
+              <td class="mono">[${x1}, ${y1}, ${x2}, ${y2}]</td>
+              <td class="mono">(${cx}, ${cy})</td>
+            </tr>`;
+          })
           .join("");
       }
     }
   },
 
-  init() {
-    const slider = document.getElementById("detConfSlider");
-    const confLabel = document.getElementById("detConfVal");
-    slider?.addEventListener("input", () => {
-      confLabel.textContent = parseFloat(slider.value).toFixed(2);
+  bindControls() {
+    const app = window.CockpitApp;
+    const confSlider = document.getElementById("detConfSlider");
+    const confVal = document.getElementById("detConfVal");
+    confSlider?.addEventListener("input", () => {
+      if (confVal) confVal.textContent = Number(confSlider.value).toFixed(2);
     });
-    slider?.addEventListener("change", async () => {
-      await window.CockpitApp.api("/api/detection/config", {
+    confSlider?.addEventListener("change", async () => {
+      await app.api("/api/detection/config", {
         method: "POST",
-        body: JSON.stringify({ confidence: parseFloat(slider.value) }),
+        body: JSON.stringify({ confidence: Number(confSlider.value) }),
+      });
+    });
+
+    document.getElementById("detFrameSkip")?.addEventListener("change", async (e) => {
+      await app.api("/api/detection/config", {
+        method: "POST",
+        body: JSON.stringify({ frame_skip: Number(e.target.value) }),
       });
     });
 
     document.getElementById("btnDetStart")?.addEventListener("click", async () => {
-      const classesRaw = document.getElementById("detClassesInput").value || "";
-      const selectedClasses = classesRaw ? classesRaw.split(",").map((s) => s.trim()).filter(Boolean) : [];
-      const payload = {
-        model_path: document.getElementById("detModelInput").value,
-        confidence: parseFloat(slider.value),
-        selected_classes: selectedClasses,
-      };
-      const res = await window.CockpitApp.api("/api/detection/start", {
+      const res = await app.api("/api/detection/start", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          confidence: Number(confSlider?.value || 0.45),
+          frame_skip: Number(document.getElementById("detFrameSkip")?.value || 2),
+        }),
       });
-      if (res.ok) {
-        this.streaming = false;
-        this.applyStatus(res.detection);
-        window.CockpitApp.toast(res.message, "success");
-      } else {
-        this.applyStatus(res.detection);
-        window.CockpitApp.toast(res.message || res.error, "error");
-      }
+      if (res.detection) this.applyStatus(res.detection);
+      app.toast(res.ok ? res.message : res.error || res.message, res.ok ? "success" : "warning");
     });
 
     document.getElementById("btnDetStop")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/detection/stop", { method: "POST" });
-      if (res.ok) {
-        this.applyStatus(res.detection);
-        window.CockpitApp.toast("Object detection stopped", "info");
-      }
+      const res = await app.api("/api/detection/stop", { method: "POST" });
+      if (res.detection) this.applyStatus(res.detection);
+      app.toast("Object detection stopped", "info");
     });
 
     document.getElementById("btnDetCapture")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/detection/capture", { method: "POST" });
-      window.CockpitApp.toast(res.ok ? `Snapshot saved: ${res.filename}` : res.error, res.ok ? "success" : "error");
+      const res = await app.api("/api/detection/capture", { method: "POST" });
+      app.toast(res.ok ? `Annotated frame saved: ${res.filename}` : res.error, res.ok ? "success" : "error");
     });
   },
 };
-
-document.addEventListener("DOMContentLoaded", () => {
-  window.CockpitDetection.init();
-});

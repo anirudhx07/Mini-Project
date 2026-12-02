@@ -1,11 +1,14 @@
 """Thread-safe Camera Manager with single capture loop, raw MJPEG passthrough, and auto-reconnect."""
 
 from datetime import datetime
+import json
 from pathlib import Path
 import threading
 import time
-from typing import Any, Dict, Generator, Optional, Tuple
+from typing import Any, Dict, Generator, List, Optional, Tuple
+import urllib.error
 import urllib.parse
+import urllib.request
 import cv2
 import numpy as np
 
@@ -37,10 +40,12 @@ class CameraManager:
         auto_reconnect: bool = True,
         connect_timeout: float = 4.0,
         event_logger=None,
+        socketio=None,
     ):
         self.captures_dir = Path(captures_dir)
         self.captures_dir.mkdir(parents=True, exist_ok=True)
         self._event_logger = event_logger
+        self._socketio = socketio
 
         self._lock = threading.Lock()
         self.source_type = source_type
@@ -69,6 +74,27 @@ class CameraManager:
         self._last_connected_at: str = ""
         self._status = "DISCONNECTED"
         self._error_message = ""
+        self._last_emitted_status = ""
+        self._last_emit_ts = 0.0
+
+    def set_socketio(self, socketio) -> None:
+        self._socketio = socketio
+
+    def _emit_status(self, force: bool = False) -> None:
+        sio = self._socketio
+        if sio is None:
+            return
+        payload = self.get_status()
+        now = time.monotonic()
+        status_now = payload.get("status", "")
+        if not force and status_now == self._last_emitted_status and (now - self._last_emit_ts) < 1.0:
+            return
+        self._last_emitted_status = status_now
+        self._last_emit_ts = now
+        try:
+            sio.emit("camera_status_update", payload)
+        except Exception:
+            pass
 
     def _build_source(self) -> CameraSource:
         if self.source_type == "esp32cam":
@@ -181,6 +207,7 @@ class CameraManager:
                 self._latency_ms = None
             if self._event_logger:
                 self._event_logger.log("CAMERA", f"Camera start failed: {msg}", level="ERROR")
+            self._emit_status(force=True)
             return False, msg
 
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -198,6 +225,7 @@ class CameraManager:
 
         if self._event_logger:
             self._event_logger.log("CAMERA", msg, level="INFO")
+        self._emit_status(force=True)
         return True, msg
 
     def stop(self):
@@ -223,6 +251,7 @@ class CameraManager:
 
         if was_running and self._event_logger:
             self._event_logger.log("CAMERA", "Camera stream stopped and released", level="INFO")
+        self._emit_status(force=True)
 
     def _capture_loop(self):
         fps_counter = 0
@@ -264,6 +293,7 @@ class CameraManager:
                         self._error_message = "Stream interrupted — attempting automatic reconnection"
                     if self._event_logger:
                         self._event_logger.log("CAMERA", "ESP32-CAM stream lost; reconnecting...", level="WARNING")
+                    self._emit_status(force=True)
 
                     # Reconnect loop without blocking Flask
                     reconnected = False
@@ -288,6 +318,7 @@ class CameraManager:
                                 self._last_connected_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                             if self._event_logger:
                                 self._event_logger.log("CAMERA", f"ESP32-CAM reconnected ({rec_ms} ms)", level="INFO")
+                            self._emit_status(force=True)
                             backoff_sec = 2.0
                             reconnected = True
                             break
@@ -307,6 +338,7 @@ class CameraManager:
                     self._error_message = "Lost frame stream from camera"
                 if self._event_logger:
                     self._event_logger.log("CAMERA", "Camera stream interrupted", level="ERROR")
+                self._emit_status(force=True)
                 break
 
             now = time.monotonic()
@@ -333,6 +365,8 @@ class CameraManager:
                     self._actual_fps = round(fps_counter / elapsed_fps, 1)
                     fps_counter = 0
                     fps_timer = now
+
+            self._emit_status()
 
             if not is_esp32:
                 spent = time.monotonic() - t0
@@ -437,3 +471,143 @@ class CameraManager:
                 )
             else:
                 time.sleep(0.015)
+
+    def list_captures(self) -> List[Dict[str, Any]]:
+        """List saved image snapshots sorted newest first."""
+        items: List[Dict[str, Any]] = []
+        if not self.captures_dir.exists():
+            return items
+        files = [
+            p for p in self.captures_dir.iterdir()
+            if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png")
+        ]
+        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        for p in files[:100]:
+            st = p.stat()
+            items.append({
+                "filename": p.name,
+                "url": f"/api/captures/{p.name}",
+                "download_url": f"/api/camera/captures/{p.name}/download",
+                "size_kb": round(st.st_size / 1024.0, 1),
+                "created_at": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+            })
+        return items
+
+    def delete_capture(self, filename: str) -> Tuple[bool, str]:
+        """Safely delete a captured image file inside captures_dir."""
+        if not filename or Path(filename).name != filename:
+            return False, "Invalid capture filename"
+        target = self.captures_dir / filename
+        if not target.exists() or not target.is_file():
+            return False, f"Capture '{filename}' not found"
+        target.unlink()
+        if self._event_logger:
+            self._event_logger.log("CAMERA", f"Snapshot deleted: {filename}", level="INFO")
+        return True, f"Deleted {filename}"
+
+    _ALLOWED_SENSOR_VARS = {
+        "framesize",
+        "quality",
+        "brightness",
+        "contrast",
+        "saturation",
+        "aec",
+        "awb",
+        "hmirror",
+        "vflip",
+        "gainceiling",
+        "wb_mode",
+    }
+
+    def probe_sensor_capabilities(self) -> Dict[str, Any]:
+        """Probe whether the active ESP32-CAM firmware exposes /status & /control endpoints."""
+        with self._lock:
+            source_type = self.source_type
+            base_url = self.base_url
+            timeout = min(self.connect_timeout, 2.5)
+
+        if source_type != "esp32cam":
+            return {
+                "supported": False,
+                "base_url": base_url,
+                "settings": {},
+                "reason": "OV2640 HTTP sensor controls apply only to ESP32-CAM network mode.",
+            }
+
+        status_url = f"{base_url}/status"
+        try:
+            req = urllib.request.Request(status_url, method="GET")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status != 200:
+                    return {
+                        "supported": False,
+                        "base_url": base_url,
+                        "settings": {},
+                        "reason": f"ESP32-CAM returned HTTP {resp.status} for /status.",
+                    }
+                raw = resp.read().decode("utf-8", errors="replace")
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    return {
+                        "supported": True,
+                        "base_url": base_url,
+                        "settings": data,
+                        "reason": "Firmware supports HTTP OV2640 sensor control (/status & /control).",
+                    }
+        except urllib.error.HTTPError as exc:
+            return {
+                "supported": False,
+                "base_url": base_url,
+                "settings": {},
+                "reason": (
+                    f"Connected ESP32-CAM firmware does not expose /status (HTTP {exc.code}); "
+                    "using firmware defaults."
+                ),
+            }
+        except Exception as exc:
+            return {
+                "supported": False,
+                "base_url": base_url,
+                "settings": {},
+                "reason": f"ESP32-CAM sensor probe unavailable ({exc}).",
+            }
+
+        return {
+            "supported": False,
+            "base_url": base_url,
+            "settings": {},
+            "reason": "Unexpected response from /status endpoint.",
+        }
+
+    def set_sensor_param(self, var: str, val: Any) -> Tuple[bool, str, Dict[str, Any]]:
+        """Send an OV2640 /control parameter change to ESP32-CAM if firmware supports it."""
+        var_clean = str(var or "").strip()
+        if var_clean not in self._ALLOWED_SENSOR_VARS:
+            return False, f"Unsupported sensor parameter: {var_clean}", {}
+
+        try:
+            int_val = int(val)
+        except (TypeError, ValueError):
+            return False, f"Invalid integer value for {var_clean}", {}
+
+        with self._lock:
+            source_type = self.source_type
+            base_url = self.base_url
+            timeout = min(self.connect_timeout, 3.0)
+
+        if source_type != "esp32cam":
+            return False, "OV2640 sensor control is unavailable in Laptop Webcam mode.", {}
+
+        ctrl_url = f"{base_url}/control?var={urllib.parse.quote(var_clean)}&val={int_val}"
+        try:
+            req = urllib.request.Request(ctrl_url, method="GET")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status == 200:
+                    if self._event_logger:
+                        self._event_logger.log("CAMERA", f"OV2640 control updated: {var_clean}={int_val}", level="INFO")
+                    return True, f"Updated {var_clean}={int_val}", {"var": var_clean, "val": int_val}
+                return False, f"ESP32-CAM rejected /control (HTTP {resp.status})", {}
+        except urllib.error.HTTPError as exc:
+            return False, f"Firmware does not support /control (HTTP {exc.code})", {}
+        except Exception as exc:
+            return False, f"Failed to reach ESP32-CAM /control: {exc}", {}

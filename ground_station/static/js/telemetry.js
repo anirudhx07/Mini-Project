@@ -1,9 +1,17 @@
-/* COCKPIT Flight Telemetry & Bounded Real-Time Charting */
+/* COCKPIT Flight Telemetry, Bounded Real-Time Charting, and PFD Instruments */
 
 window.CockpitTelemetry = {
   maxPoints: 60,
+  paused: false,
   charts: {},
   lastSerialStatus: null,
+  lastState: null,
+  stats: {
+    pitch: { min: null, max: null },
+    roll: { min: null, max: null },
+    acc: { min: null, max: null },
+    gz: { min: null, max: null },
+  },
 
   makeChart(canvasId, datasets) {
     const ctx = document.getElementById(canvasId);
@@ -28,21 +36,42 @@ window.CockpitTelemetry = {
         scales: {
           x: { display: false },
           y: {
-            grid: { color: "rgba(37, 50, 72, 0.55)" },
-            ticks: { color: "#8795AA", font: { family: "JetBrains Mono", size: 10 } },
+            grid: { color: "rgba(38, 55, 75, 0.55)" },
+            ticks: { color: "#91A4BC", font: { family: "JetBrains Mono", size: 10 } },
           },
         },
         plugins: {
           legend: {
-            labels: { color: "#E7EDF7", boxWidth: 12, font: { size: 11 } },
+            labels: { color: "#EAF2FC", boxWidth: 11, font: { size: 11 } },
           },
         },
       },
     });
   },
 
+  initCharts() {
+    this.charts.ovAttitude = this.makeChart("ovChartAttitude", [
+      { label: "Pitch", color: "#19A8FF" },
+      { label: "Roll", color: "#16C784" },
+    ]);
+    this.charts.accel = this.makeChart("chartAccel", [
+      { label: "AX", color: "#19A8FF" },
+      { label: "AY", color: "#16C784" },
+      { label: "AZ", color: "#FFB547" },
+    ]);
+    this.charts.gyro = this.makeChart("chartGyro", [
+      { label: "GX", color: "#19A8FF" },
+      { label: "GY", color: "#A78BFA" },
+      { label: "GZ", color: "#FF5265" },
+    ]);
+    this.charts.orient = this.makeChart("chartOrientation", [
+      { label: "Pitch (°)", color: "#19A8FF" },
+      { label: "Roll (°)", color: "#16C784" },
+    ]);
+  },
+
   pushPoint(chart, label, values) {
-    if (!chart) return;
+    if (!chart || this.paused) return;
     chart.data.labels.push(label);
     values.forEach((v, idx) => chart.data.datasets[idx].data.push(v));
     if (chart.data.labels.length > this.maxPoints) {
@@ -59,19 +88,54 @@ window.CockpitTelemetry = {
       c.data.datasets.forEach((ds) => (ds.data = []));
       c.update("none");
     });
+    Object.keys(this.stats).forEach((k) => {
+      this.stats[k] = { min: null, max: null };
+    });
+    ["statPitchCur", "statPitchMin", "statPitchMax", "statRollCur", "statRollMin", "statRollMax",
+     "statAccCur", "statAccMin", "statAccMax", "statGzCur", "statGzMin", "statGzMax"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "--";
+    });
+  },
+
+  updateStat(key, val, curId, minId, maxId) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return;
+    const s = this.stats[key];
+    s.min = s.min === null ? num : Math.min(s.min, num);
+    s.max = s.max === null ? num : Math.max(s.max, num);
+    const setT = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v.toFixed(2);
+    };
+    setT(curId, num);
+    setT(minId, s.min);
+    setT(maxId, s.max);
+  },
+
+  badgeClassForMpu(status) {
+    if (status === "ONLINE") return "badge badge-success mono";
+    if (status === "DEMO_MODE") return "badge badge-warning mono";
+    if (status === "BAD_PACKET" || status === "SENSOR_ERROR" || status === "TIMEOUT" || status === "DISCONNECTED") {
+      return "badge badge-critical mono";
+    }
+    return "badge badge-muted mono";
   },
 
   applyState(state, serialStatus = null, commMode = null) {
     if (!state) return;
+    this.lastState = state;
+
     const status = state.status || "WAITING_FOR_DATA";
     const isDemo = Boolean(state.demo_mode);
+    const mpuStatus = isDemo ? "DEMO_MODE" : state.mpu6050_status || "WAITING";
     const mode = commMode || state.comm_mode || "USB_SERIAL";
     const activeSerial = serialStatus || state.serial || this.lastSerialStatus;
     if (serialStatus || state.serial) {
       this.lastSerialStatus = serialStatus || state.serial;
     }
 
-    // Demo Mode indicators
+    // Demo banners & sidebar footer
     document.getElementById("demoBanner")?.classList.toggle("hidden", !isDemo);
     const modeLabel = document.getElementById("sidebarModeLabel");
     const modeDot = document.getElementById("sidebarModeDot");
@@ -80,13 +144,13 @@ window.CockpitTelemetry = {
     if (modeDot) modeDot.className = isDemo ? "dot dot-warn" : "dot dot-success";
     if (demoBtnLabel) demoBtnLabel.textContent = isDemo ? "Disable Demo Mode" : "Enable Demo Mode";
 
-    // Topbar ESP32 USB + MPU6050 pills
+    // Topbar Main ESP32 + MPU6050 pills
     const topEsp = document.getElementById("topEsp32Status");
     const dotEsp = document.getElementById("dotEsp32");
     const topMpu = document.getElementById("topMpuStatus");
     const dotMpu = document.getElementById("dotMpu");
-
     const usbConnected = Boolean(activeSerial?.connected);
+
     if (topEsp && dotEsp) {
       if (isDemo) {
         topEsp.textContent = "DEMO";
@@ -101,167 +165,225 @@ window.CockpitTelemetry = {
     }
 
     if (topMpu && dotMpu) {
-      if (status === "CONNECTED") {
-        topMpu.textContent = "CONNECTED";
-        dotMpu.className = "dot dot-success";
-      } else if (status === "DISCONNECTED") {
-        topMpu.textContent = "DISCONNECTED";
-        dotMpu.className = "dot dot-critical";
-      } else if (status === "SENSOR_ERROR") {
-        topMpu.textContent = "SENSOR_ERROR";
-        dotMpu.className = "dot dot-critical";
-      } else if (status === "INVALID_PACKET") {
-        topMpu.textContent = "BAD_PACKET";
-        dotMpu.className = "dot dot-critical";
+      topMpu.textContent = mpuStatus;
+      dotMpu.className =
+        mpuStatus === "ONLINE"
+          ? "dot dot-success"
+          : mpuStatus === "BAD_PACKET" || mpuStatus === "SENSOR_ERROR" || mpuStatus === "TIMEOUT" || mpuStatus === "DISCONNECTED"
+          ? "dot dot-critical"
+          : mpuStatus === "DEMO_MODE"
+          ? "dot dot-warn"
+          : "dot dot-muted";
+    }
+
+    // Overview KPIs
+    const setText = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    const rateHz = Number(state.rate_hz || 0);
+    const pktCount = Number(state.packet_count || 0);
+    const badCount = Number(state.invalid_count || 0);
+    const lastTs = state.last_packet_ts || "--";
+    const sourceLabel = state.source_ip || (mode === "USB_SERIAL" ? `USB:${activeSerial?.port || "--"}` : "UDP");
+    const errMsg = state.last_error || "";
+
+    const ovEspState = document.getElementById("ovEspLinkState");
+    if (ovEspState) {
+      ovEspState.textContent = isDemo ? "DEMO" : mode === "USB_SERIAL" ? (usbConnected ? "CONNECTED" : "DISCONNECTED") : status;
+      ovEspState.className = usbConnected || status === "CONNECTED" ? "badge badge-success mono" : "badge badge-critical mono";
+    }
+    setText("ovEspPortLabel", mode === "USB_SERIAL" ? `PORT ${activeSerial?.port || "--"}` : "UDP :4210");
+    setText("ovEspModeLabel", `${mode} @ ${activeSerial?.baudrate || 115200}`);
+
+    const ovMpuBadge = document.getElementById("ovMpuBadge");
+    if (ovMpuBadge) {
+      ovMpuBadge.textContent = mpuStatus;
+      ovMpuBadge.className = this.badgeClassForMpu(mpuStatus);
+    }
+    setText("ovRateHz", `${rateHz.toFixed(1)} Hz`);
+    setText("ovPacketCounter", `Packets: ${pktCount} | Bad: ${badCount}`);
+    setText("ovLastPacket", lastTs);
+
+    // Telemetry toolbar & Device Manager telemetry card
+    const telBadge = document.getElementById("telMpuBadge");
+    if (telBadge) {
+      telBadge.textContent = mpuStatus;
+      telBadge.className = this.badgeClassForMpu(mpuStatus);
+    }
+    const pfdBadge = document.getElementById("pfdStatusBadge");
+    if (pfdBadge) {
+      pfdBadge.textContent = mpuStatus;
+      pfdBadge.className = this.badgeClassForMpu(mpuStatus);
+    }
+    setText("telSourceBadge", `SOURCE: ${sourceLabel}`);
+    setText("telRateVal", rateHz.toFixed(1));
+    setText("telCountVal", String(pktCount));
+    setText("telBadCountVal", String(badCount));
+    setText("telLastTimeVal", lastTs);
+    setText("instRateHz", `${rateHz.toFixed(1)} Hz`);
+
+    // Device Manager Device 01 box
+    const dmBadge = document.getElementById("dmEspConnBadge");
+    if (dmBadge) {
+      const connLabel = mode === "USB_SERIAL" ? (usbConnected ? `CONNECTED (${activeSerial?.port})` : "DISCONNECTED") : status;
+      dmBadge.textContent = connLabel;
+      dmBadge.className = usbConnected || status === "CONNECTED" ? "badge badge-success mono" : "badge badge-critical mono";
+    }
+    setText("dmEspPort", activeSerial?.port || "--");
+    setText("dmMpuStatus", mpuStatus);
+    setText("dmEspRate", `${rateHz.toFixed(1)} Hz (${pktCount} pkts)`);
+    setText("dmEspLastPkt", lastTs);
+    setText("dmEspLastErr", errMsg || activeSerial?.last_error || "None");
+
+    const telErr = document.getElementById("telErrorNotice");
+    if (telErr) {
+      if (errMsg) {
+        telErr.textContent = errMsg;
+        telErr.classList.remove("hidden");
       } else {
-        topMpu.textContent = "WAITING";
-        dotMpu.className = "dot dot-warn";
+        telErr.textContent = "";
+        telErr.classList.add("hidden");
       }
     }
 
-    // Restored Main ESP32 USB Serial Panel updates
-    if (activeSerial) {
-      const serBadge = document.getElementById("serialConnBadge");
-      if (serBadge) {
-        serBadge.textContent = usbConnected ? `CONNECTED (${activeSerial.port})` : "DISCONNECTED";
-        serBadge.className = usbConnected ? "badge badge-success mono" : "badge badge-muted mono";
-      }
-      const lastPktEl = document.getElementById("serialLastPkt");
-      if (lastPktEl) lastPktEl.textContent = activeSerial.last_packet_ts || state.last_packet_ts || "--";
-      const errEl = document.getElementById("serialErrorText");
-      if (errEl) {
-        errEl.textContent = activeSerial.last_error || "None";
-        errEl.className = activeSerial.last_error ? "mono text-critical" : "mono text-muted";
-      }
-    }
-
-    // Section A: Flight Controller Panel updates
-    const fcBadge = document.getElementById("setFcConnBadge");
-    if (fcBadge) {
-      fcBadge.textContent = status;
-      fcBadge.className =
-        status === "CONNECTED"
-          ? "badge badge-success mono"
-          : status === "DISCONNECTED" || status === "INVALID_PACKET"
-          ? "badge badge-critical mono"
-          : "badge badge-warning mono";
-    }
-    const fcIpEl = document.getElementById("setFcEsp32Ip");
-    if (fcIpEl) fcIpEl.textContent = state.source_ip || "--";
-    const fcLastEl = document.getElementById("setFcLastPkt");
-    if (fcLastEl) fcLastEl.textContent = state.last_packet_ts || "--";
-
-    // Overview & Telemetry page metadata
-    document.getElementById("ovEspStatus").textContent = status;
-    document.getElementById("ovMpuStatus").textContent = state.mpu6050_status || "WAITING";
-    document.getElementById("ovRateBadge").textContent = `${(state.rate_hz || 0).toFixed(1)} Hz`;
-    document.getElementById("ovPacketCounter").textContent = `PKTS: ${state.packet_count || 0}`;
-    document.getElementById("ovOrientSource").textContent = isDemo ? "SIMULATED" : (status === "CONNECTED" ? "ESP32 LIVE" : "NO DATA");
-
-    document.getElementById("telStatusBadge").textContent = status;
-    document.getElementById("telSourceIp").textContent = state.source_ip || "--";
-    document.getElementById("telRateHz").textContent = `${(state.rate_hz || 0).toFixed(1)} Hz`;
-    document.getElementById("telValidCount").textContent = state.packet_count || 0;
-    document.getElementById("telInvalidCount").textContent = state.invalid_count || 0;
+    // Calibration offsets on PFD
+    const cal = state.calibration || {};
+    setText(
+      "pfdCalOffsets",
+      `Offsets: P ${Number(cal.pitch_offset || 0).toFixed(2)}° / R ${Number(cal.roll_offset || 0).toFixed(2)}°`
+    );
 
     const d = state.data;
     if (!d) {
-      ["ovPitch", "ovRoll", "ovYawRate"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = id === "ovYawRate" ? "--.-°/s" : "--.-°";
-      });
-      ["ovAx", "ovAy", "ovAz", "ovGx", "ovGy", "ovGz"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = "--.--";
-      });
+      ["ovPitch", "ovRoll", "instPitch", "instRoll"].forEach((id) => setText(id, "--°"));
+      ["ovGz", "ovGzCol", "instYawRate", "instGx", "instGy"].forEach((id) => setText(id, "-- °/s"));
+      ["ovAx", "ovAy", "ovAz", "telAx", "telAy", "telAz", "telGx", "telGy", "telGz"].forEach((id) => setText(id, "--"));
+      setText("telGLoad", "-- g");
+      setText("instGLoad", "-- g");
+      setText("telPitchRoll", "-- / --");
+      setText("pfdPitchPill", "PITCH --°");
+      setText("pfdRollPill", "ROLL --°");
+      setText("pfdBankBadge", "BANK --°");
       return;
     }
 
-    document.getElementById("ovPitch").textContent = `${d.pitch.toFixed(1)}°`;
-    document.getElementById("ovRoll").textContent = `${d.roll.toFixed(1)}°`;
-    document.getElementById("ovYawRate").textContent = `${d.yaw_rate.toFixed(1)}°/s`;
+    const fmt = (v, u = "") => (v == null ? "--" : `${Number(v).toFixed(2)}${u}`);
+    const gMag = Math.sqrt(d.ax * d.ax + d.ay * d.ay + d.az * d.az);
+    const gLoad = gMag / 9.81;
 
-    document.getElementById("ovAx").textContent = d.ax.toFixed(2);
-    document.getElementById("ovAy").textContent = d.ay.toFixed(2);
-    document.getElementById("ovAz").textContent = d.az.toFixed(2);
-    document.getElementById("ovGx").textContent = d.gx.toFixed(2);
-    document.getElementById("ovGy").textContent = d.gy.toFixed(2);
-    document.getElementById("ovGz").textContent = d.gz.toFixed(2);
+    setText("ovPitch", fmt(d.pitch, "°"));
+    setText("ovRoll", fmt(d.roll, "°"));
+    setText("ovGz", fmt(d.gz, " °/s"));
+    setText("ovAx", fmt(d.ax));
+    setText("ovAy", fmt(d.ay));
+    setText("ovAz", fmt(d.az));
+    setText("ovGx", fmt(d.gx));
+    setText("ovGy", fmt(d.gy));
+    setText("ovGzCol", fmt(d.gz));
 
-    // Artificial Horizon update
-    const disc = document.getElementById("horizonDisc");
-    if (disc) {
-      const pitchShift = Math.max(-25, Math.min(25, d.pitch * 0.8));
-      disc.style.transform = `rotate(${-d.roll}deg) translateY(${pitchShift}px)`;
+    setText("telAx", fmt(d.ax));
+    setText("telAy", fmt(d.ay));
+    setText("telAz", fmt(d.az));
+    setText("telGx", fmt(d.gx));
+    setText("telGy", fmt(d.gy));
+    setText("telGz", fmt(d.gz));
+    setText("telGLoad", `${gLoad.toFixed(2)} g`);
+    setText("telPitchRoll", `${Number(d.pitch).toFixed(1)}° / ${Number(d.roll).toFixed(1)}°`);
+
+    // Flight Instruments PFD
+    setText("instPitch", fmt(d.pitch, "°"));
+    setText("instRoll", fmt(d.roll, "°"));
+    setText("instYawRate", fmt(d.gz, " °/s"));
+    setText("instGx", fmt(d.gx, " °/s"));
+    setText("instGy", fmt(d.gy, " °/s"));
+    setText("instGLoad", `${gLoad.toFixed(2)} g`);
+    setText("pfdPitchPill", `PITCH ${Number(d.pitch).toFixed(1)}°`);
+    setText("pfdRollPill", `ROLL ${Number(d.roll).toFixed(1)}°`);
+    setText("pfdBankBadge", `BANK ${Number(d.roll).toFixed(1)}°`);
+
+    // Update Horizons cleanly
+    const pitchClamped = Math.max(-45, Math.min(45, Number(d.pitch)));
+    const rollDeg = Number(d.roll);
+    const ovDisc = document.getElementById("ovHorizonDisc");
+    if (ovDisc) {
+      ovDisc.style.transform = `rotate(${-rollDeg}deg) translateY(${pitchClamped * 1.15}px)`;
+    }
+    const pfdWorld = document.getElementById("pfdWorld");
+    if (pfdWorld) {
+      pfdWorld.style.transform = `rotate(${-rollDeg}deg) translateY(${pitchClamped * 3.0}px)`;
     }
 
-    // Push to scrolling charts
-    if (status === "CONNECTED") {
-      this.pushPoint(this.charts.ovOrient, d.timestamp, [d.pitch, d.roll]);
-      this.pushPoint(this.charts.telAttitude, d.timestamp, [d.pitch, d.roll]);
-      this.pushPoint(this.charts.telAccel, d.timestamp, [d.ax, d.ay, d.az]);
-      this.pushPoint(this.charts.telGyro, d.timestamp, [d.gx, d.gy, d.gz]);
-    }
+    // Channel stats
+    this.updateStat("pitch", d.pitch, "statPitchCur", "statPitchMin", "statPitchMax");
+    this.updateStat("roll", d.roll, "statRollCur", "statRollMin", "statRollMax");
+    this.updateStat("acc", gMag, "statAccCur", "statAccMin", "statAccMax");
+    this.updateStat("gz", d.gz, "statGzCur", "statGzMin", "statGzMax");
+
+    // Push chart points
+    const tsLabel = state.last_packet_ts ? state.last_packet_ts.split("T")[1]?.slice(0, 8) || state.last_packet_ts : "";
+    this.pushPoint(this.charts.ovAttitude, tsLabel, [d.pitch, d.roll]);
+    this.pushPoint(this.charts.accel, tsLabel, [d.ax, d.ay, d.az]);
+    this.pushPoint(this.charts.gyro, tsLabel, [d.gx, d.gy, d.gz]);
+    this.pushPoint(this.charts.orient, tsLabel, [d.pitch, d.roll]);
   },
 
-  async toggleDemoMode() {
-    const res = await window.CockpitApp.api("/api/telemetry");
-    const currentlyDemo = Boolean(res.telemetry?.demo_mode);
-    const toggled = await window.CockpitApp.api("/api/telemetry/demo", {
-      method: "POST",
-      body: JSON.stringify({ enabled: !currentlyDemo }),
+  bindControls() {
+    const app = window.CockpitApp;
+    document.getElementById("btnTelPause")?.addEventListener("click", (e) => {
+      this.paused = !this.paused;
+      e.currentTarget.textContent = this.paused ? "Resume Graphs" : "Pause Graphs";
+      app.toast(this.paused ? "Live graph plotting paused" : "Live graph plotting resumed", "info");
     });
-    if (toggled.ok) {
+
+    document.getElementById("btnTelClear")?.addEventListener("click", () => {
       this.clearCharts();
-      window.CockpitApp.toast(
-        toggled.demo_mode ? "DEMO MODE enabled (simulated packets)" : "Switched to REAL HARDWARE MODE",
-        "info"
-      );
-      window.CockpitApp.refreshStatus();
-    }
-  },
+      app.toast("Telemetry charts & channel statistics cleared", "info");
+    });
 
-  init() {
-    this.charts.ovOrient = this.makeChart("chartOvOrientation", [
-      { label: "Pitch (°)", color: "#36A7FF" },
-      { label: "Roll (°)", color: "#25D69A" },
-    ]);
-    this.charts.telAttitude = this.makeChart("chartTelAttitude", [
-      { label: "Pitch (°)", color: "#36A7FF" },
-      { label: "Roll (°)", color: "#25D69A" },
-    ]);
-    this.charts.telAccel = this.makeChart("chartTelAccel", [
-      { label: "Ax", color: "#36A7FF" },
-      { label: "Ay", color: "#25D69A" },
-      { label: "Az", color: "#FFB84D" },
-    ]);
-    this.charts.telGyro = this.makeChart("chartTelGyro", [
-      { label: "Gx", color: "#36A7FF" },
-      { label: "Gy", color: "#25D69A" },
-      { label: "Gz", color: "#FF5268" },
-    ]);
+    document.getElementById("btnTelExport")?.addEventListener("click", () => {
+      window.location.href = "/api/telemetry/export?limit=300";
+    });
 
-    document.getElementById("btnCalibrateZero")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/telemetry/calibrate", {
+    const doZero = async () => {
+      const res = await app.api("/api/telemetry/calibrate", {
         method: "POST",
         body: JSON.stringify({ action: "zero" }),
       });
-      window.CockpitApp.toast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
-    });
-
-    document.getElementById("btnCalibrateReset")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/telemetry/calibrate", {
+      app.toast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+    };
+    const doReset = async () => {
+      const res = await app.api("/api/telemetry/calibrate", {
         method: "POST",
         body: JSON.stringify({ action: "reset" }),
       });
-      window.CockpitApp.toast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
-    });
+      app.toast(res.ok ? res.message : res.error, res.ok ? "info" : "error");
+    };
 
-    document.getElementById("btnToggleDemoTel")?.addEventListener("click", () => this.toggleDemoMode());
-    document.getElementById("btnToggleDemoSettings")?.addEventListener("click", () => this.toggleDemoMode());
+    document.getElementById("btnOvCalibrateZero")?.addEventListener("click", doZero);
+    document.getElementById("btnCalibrateZero")?.addEventListener("click", doZero);
+    document.getElementById("btnPfdZeroCal")?.addEventListener("click", doZero);
+    document.getElementById("btnCalibrateReset")?.addEventListener("click", doReset);
+    document.getElementById("btnPfdResetCal")?.addEventListener("click", doReset);
+
+    const toggleDemo = async (forceOff = false) => {
+      const currentDemo = Boolean(this.lastState?.demo_mode);
+      const enable = forceOff ? false : !currentDemo;
+      const res = await app.api("/api/telemetry/demo", {
+        method: "POST",
+        body: JSON.stringify({ enabled: enable }),
+      });
+      if (res.ok) {
+        app.toast(enable ? "Simulated telemetry demo enabled" : "Returned to real ESP32 hardware telemetry", "warning");
+        app.fetchStatus();
+      } else {
+        app.toast(res.error || "Failed to toggle demo mode", "error");
+      }
+    };
+
+    document.getElementById("btnDemoToggle")?.addEventListener("click", () => toggleDemo(false));
+    document.getElementById("btnSetToggleDemo")?.addEventListener("click", () => toggleDemo(false));
+    document.getElementById("btnDisableDemoBanner")?.addEventListener("click", () => toggleDemo(true));
   },
 };
-
-document.addEventListener("DOMContentLoaded", () => {
-  window.CockpitTelemetry.init();
-});

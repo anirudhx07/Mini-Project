@@ -58,3 +58,12 @@ def tracking_select():
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "Invalid track_id"}), 400
     return jsonify({"ok": True, "selected_track_id": trk.get_status()["selected_track_id"]})
+
+
+@tracking_bp.post("/api/tracking/capture")
+def tracking_capture():
+    trk = current_app.extensions["tracking_engine"]
+    ok, result = trk.capture_snapshot()
+    if not ok:
+        return jsonify({"ok": False, "error": result}), 409
+    return jsonify({"ok": True, "filename": result, "url": f"/api/captures/{result}"})

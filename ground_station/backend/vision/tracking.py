@@ -342,6 +342,18 @@ class TrackingEngine:
                 except Exception:
                     pass
 
+    def capture_snapshot(self) -> Tuple[bool, str]:
+        with self._lock:
+            jpeg = self._latest_jpeg
+        if jpeg is None:
+            return False, "No active tracking frame available to save"
+        import numpy as np
+        arr = np.frombuffer(jpeg, dtype=np.uint8)
+        frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if frame is None:
+            return False, "Failed to decode tracked frame"
+        return self.camera_manager.capture_snapshot(prefix="tracking", custom_frame=frame)
+
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
             return {

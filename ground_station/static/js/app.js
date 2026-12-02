@@ -1,17 +1,29 @@
-/* COCKPIT Main Application Controller */
+/* COCKPIT Core Application Shell, 12-Page Navigation, Dual-ESP32 Device Manager & Settings */
 
 window.CockpitApp = {
   socket: null,
   activeView: "overview",
-  viewTitles: {
-    overview: "Operational Overview",
-    telemetry: "Flight Telemetry (MPU6050)",
-    camera: "Camera Feed",
-    detection: "Object Detection (YOLO)",
-    tracking: "Object Tracking",
-    camouflage: "Camouflage Analysis",
-    logs: "Mission Logs",
-    settings: "System Settings",
+  unreadNotifs: 0,
+  autoDiagEnabled: true,
+  viewMeta: {
+    overview: { title: "Operational Overview", group: "FLIGHT OPERATIONS" },
+    telemetry: { title: "Flight Telemetry (MPU6050)", group: "FLIGHT OPERATIONS" },
+    instruments: { title: "Flight Instruments (PFD)", group: "FLIGHT OPERATIONS" },
+    logs: { title: "Mission Logs & Sessions", group: "FLIGHT OPERATIONS" },
+    camera: { title: "Camera Feed (ESP32-CAM)", group: "CAMERA & VISION" },
+    detection: { title: "Object Detection (YOLOv8)", group: "CAMERA & VISION" },
+    tracking: { title: "Object Tracking", group: "CAMERA & VISION" },
+    camouflage: { title: "Camouflage Analysis", group: "CAMERA & VISION" },
+    devices: { title: "Device Manager", group: "SYSTEM MANAGEMENT" },
+    ai_compute: { title: "AI & Compute Monitor", group: "SYSTEM MANAGEMENT" },
+    diagnostics: { title: "System Diagnostics", group: "SYSTEM MANAGEMENT" },
+    settings: { title: "System Settings", group: "SYSTEM MANAGEMENT" },
+  },
+
+  escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text == null ? "" : String(text);
+    return div.innerHTML;
   },
 
   toast(msg, kind = "info") {
@@ -21,7 +33,7 @@ window.CockpitApp = {
     el.className = `toast ${kind}`;
     el.textContent = msg;
     container.appendChild(el);
-    setTimeout(() => el.remove(), 3500);
+    setTimeout(() => el.remove(), 3600);
   },
 
   async api(url, options = {}) {
@@ -30,31 +42,142 @@ window.CockpitApp = {
         headers: { "Content-Type": "application/json" },
         ...options,
       });
-      const data = await resp.json().catch(() => ({ ok: false, error: "Invalid server response" }));
+      const data = await resp.json().catch(() => ({ ok: false, error: "Invalid JSON response" }));
       return { status: resp.status, ...data };
     } catch (err) {
-      return { ok: false, error: "Backend unreachable" };
+      return { ok: false, error: "Backend server unreachable" };
     }
   },
 
   switchView(viewName) {
+    if (!this.viewMeta[viewName]) viewName = "overview";
     this.activeView = viewName;
+
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === viewName);
     });
     document.querySelectorAll(".view-section").forEach((sec) => {
       sec.classList.toggle("active", sec.id === `view-${viewName}`);
     });
-    const heading = document.getElementById("activePageTitle");
-    if (heading) heading.textContent = this.viewTitles[viewName] || "COCKPIT";
 
-    document.getElementById("sidebar")?.classList.remove("open");
+    const meta = this.viewMeta[viewName];
+    const titleEl = document.getElementById("activePageTitle");
+    const subEl = document.getElementById("activePageSubtitle");
+    if (titleEl) titleEl.textContent = meta.title;
+    if (subEl) subEl.textContent = meta.group;
 
-    if (viewName === "logs") this.loadMissionLogs();
+    document.getElementById("sidebar")?.classList.remove("mobile-open");
+
+    // Lazy refresh view-specific resources
+    if (viewName === "logs") window.CockpitMissionsDiag?.loadMissionsAndLogs();
+    if (viewName === "camera") {
+      window.CockpitCamera?.loadGallery();
+      window.CockpitCamera?.probeSensorCapabilities();
+    }
+    if (viewName === "devices") {
+      this.refreshSerialPorts();
+      this.loadSystemInfo();
+      window.CockpitMissionsDiag?.loadDiagnostics();
+    }
+    if (viewName === "ai_compute" || viewName === "diagnostics") {
+      window.CockpitMissionsDiag?.loadDiagnostics();
+    }
     if (viewName === "settings") {
       this.loadSystemInfo();
-      this.refreshSerialPorts();
     }
+  },
+
+  updateTopAiPill(detState = null, trkState = null) {
+    const topAi = document.getElementById("topAiStatus");
+    const dotAi = document.getElementById("dotAi");
+    if (!topAi || !dotAi) return;
+
+    const detRunning = detState ? Boolean(detState.running) : Boolean(window.CockpitDetection?.streaming);
+    const trkRunning = trkState ? Boolean(trkState.running) : Boolean(window.CockpitTracking?.lastRunning);
+    const detErr = detState?.error || "";
+
+    if (detErr) {
+      topAi.textContent = "ERROR";
+      dotAi.className = "dot dot-critical";
+    } else if (detRunning || trkRunning) {
+      topAi.textContent = "PROCESSING";
+      dotAi.className = "dot dot-success";
+    } else {
+      topAi.textContent = "IDLE";
+      dotAi.className = "dot dot-muted";
+    }
+  },
+
+  appendOverviewEvent(ev) {
+    const list = document.getElementById("ovEventList");
+    if (list) {
+      const row = document.createElement("div");
+      row.className = "event-row";
+      const lvlClass = ev.level === "ERROR" ? "text-critical" : ev.level === "WARNING" ? "text-warning" : "text-success";
+      const timeStr = (ev.timestamp || "").split(" ")[1] || ev.timestamp || "";
+      row.innerHTML = `<span class="mono text-muted">${this.escapeHtml(timeStr)}</span> <span class="${lvlClass} mono">[${this.escapeHtml(ev.category)}]</span> <span>${this.escapeHtml(ev.message)}</span>`;
+      list.prepend(row);
+      while (list.children.length > 60) list.removeChild(list.lastChild);
+    }
+
+    // Track warnings/errors in notification popover
+    if (ev.level === "WARNING" || ev.level === "ERROR") {
+      const nList = document.getElementById("notifList");
+      if (nList) {
+        if (nList.children.length === 1 && nList.firstElementChild?.classList.contains("text-muted")) {
+          nList.innerHTML = "";
+        }
+        const item = document.createElement("div");
+        item.className = "event-row";
+        const cls = ev.level === "ERROR" ? "text-critical" : "text-warning";
+        item.innerHTML = `<div class="${cls} mono" style="font-size:10.5px;">[${this.escapeHtml(ev.level)} | ${this.escapeHtml(ev.category)}] ${this.escapeHtml(ev.timestamp || "")}</div><div>${this.escapeHtml(ev.message)}</div>`;
+        nList.prepend(item);
+        while (nList.children.length > 25) nList.removeChild(nList.lastChild);
+      }
+      this.unreadNotifs += 1;
+      const badge = document.getElementById("notifCountBadge");
+      if (badge) {
+        badge.textContent = String(this.unreadNotifs);
+        badge.classList.remove("hidden");
+      }
+    }
+  },
+
+  confirmAction(title, message, onConfirm) {
+    const modal = document.getElementById("cockpitConfirmModal");
+    if (!modal) return;
+    document.getElementById("confirmModalTitle").textContent = title;
+    document.getElementById("confirmModalMessage").textContent = message;
+    modal.classList.remove("hidden");
+
+    const close = () => {
+      modal.classList.add("hidden");
+      okBtn.replaceWith(okBtn.cloneNode(true));
+    };
+    const okBtn = document.getElementById("confirmModalOk");
+    okBtn.onclick = async () => {
+      modal.classList.add("hidden");
+      await onConfirm();
+    };
+    document.getElementById("confirmModalCancel").onclick = close;
+    document.getElementById("confirmModalClose").onclick = close;
+  },
+
+  openDetailModal(title, htmlContent) {
+    const modal = document.getElementById("cockpitDetailModal");
+    if (!modal) return;
+    document.getElementById("detailModalTitle").textContent = title;
+    document.getElementById("detailModalBody").innerHTML = htmlContent;
+    modal.classList.remove("hidden");
+  },
+
+  openLightbox(url, title = "Snapshot") {
+    const modal = document.getElementById("cockpitLightbox");
+    if (!modal) return;
+    document.getElementById("lightboxTitle").textContent = title;
+    document.getElementById("lightboxImg").src = url;
+    document.getElementById("lightboxDownload").href = url;
+    modal.classList.remove("hidden");
   },
 
   async refreshSerialPorts() {
@@ -88,358 +211,408 @@ window.CockpitApp = {
     populateSelect("camSerialPortSelect", false);
   },
 
-  appendOverviewEvent(ev) {
-    const list = document.getElementById("ovEventList");
-    if (!list) return;
-    const row = document.createElement("div");
-    row.className = "event-row";
-    const lvlClass =
-      ev.level === "ERROR" ? "text-critical" : ev.level === "WARNING" ? "text-warning" : "text-success";
-    row.innerHTML = `<span class="text-muted">${ev.timestamp.split(" ")[1] || ev.timestamp}</span> <span class="${lvlClass}">[${ev.category}]</span> <span>${this.escapeHtml(ev.message)}</span>`;
-    list.prepend(row);
-    while (list.children.length > 60) {
-      list.removeChild(list.lastChild);
-    }
-  },
-
-  escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-  },
-
-  async refreshStatus() {
-    const res = await this.api("/api/status");
-    if (!res.ok) {
-      document.getElementById("topSysStatus").textContent = "OFFLINE";
-      document.getElementById("ovBackendStatus").textContent = "UNAVAILABLE";
-      return;
-    }
-    document.getElementById("topSysStatus").textContent = "ONLINE";
-    document.getElementById("ovBackendStatus").textContent = "ONLINE";
-
-    const commMode = res.comm_mode || "USB_SERIAL";
-    const ser = res.serial || {};
-    if (commMode === "USB_SERIAL") {
-      document.getElementById("ovUdpStatus").textContent = ser.connected ? `USB:${ser.port} @ ${ser.baudrate}` : "USB_SERIAL (DISCONNECTED)";
-      document.getElementById("sidebarUdpLabel").textContent = ser.connected ? `USB ${ser.port} • ${ser.baudrate}` : "USB SERIAL (IDLE)";
-    } else {
-      document.getElementById("ovUdpStatus").textContent = res.udp_listening ? `UDP :${res.udp_port}` : "UDP STOPPED";
-      document.getElementById("sidebarUdpLabel").textContent = `UDP 0.0.0.0:${res.udp_port}`;
-    }
-
-    if (window.CockpitTelemetry) window.CockpitTelemetry.applyState(res.telemetry, res.serial, commMode);
-    if (window.CockpitCamera) window.CockpitCamera.applyStatus(res.camera, res.cam_serial);
-    if (window.CockpitDetection) window.CockpitDetection.applyStatus(res.detection);
-    if (window.CockpitTracking) window.CockpitTracking.applyStatus(res.tracking);
-    if (window.CockpitCamouflage) window.CockpitCamouflage.applyStatus(res.camouflage);
-
-    // Overview AI activity summary
-    const det = res.detection || {};
-    const trk = res.tracking || {};
-    const camo = res.camouflage || {};
-    const topAi = document.getElementById("topAiStatus");
-    const dotAi = document.getElementById("dotAI");
-    const ovAiStatus = document.getElementById("ovAiStatus");
-
-    let activeMod = "NONE";
-    if (det.running) activeMod = "YOLO DETECTION";
-    else if (trk.running) activeMod = `TRACKING (${trk.tracker_mode})`;
-
-    if (det.running || trk.running) {
-      topAi.textContent = "ACTIVE";
-      dotAi.className = "dot dot-success";
-      ovAiStatus.textContent = "ACTIVE";
-    } else if (det.model_loaded) {
-      topAi.textContent = "READY";
-      dotAi.className = "dot dot-warn";
-      ovAiStatus.textContent = "MODEL READY";
-    } else {
-      topAi.textContent = "IDLE";
-      dotAi.className = "dot dot-muted";
-      ovAiStatus.textContent = det.model_status === "MODEL_NOT_FOUND" ? "NOT CONFIGURED" : "IDLE";
-    }
-
-    document.getElementById("ovAiModule").textContent = activeMod;
-    document.getElementById("ovAiDetCount").textContent = det.running ? det.detection_count : 0;
-    document.getElementById("ovAiTrackStatus").textContent = trk.running ? `ACTIVE (${trk.active_count})` : "INACTIVE";
-    document.getElementById("ovAiCamoStatus").textContent = camo.active_mode || "BASELINE READY";
-    const infMs = det.running ? det.inference_ms : trk.running ? trk.inference_ms : null;
-    document.getElementById("ovAiLatency").textContent = infMs !== null ? `${infMs} ms` : "-- ms";
-    document.getElementById("ovAiDevice").textContent = det.device || "CPU";
-  },
-
-  async loadMissionLogs() {
-    const search = document.getElementById("logSearchInput")?.value || "";
-    const category = document.getElementById("logCatSelect")?.value || "ALL";
-    const dateFrom = document.getElementById("logDateFrom")?.value || "";
-    const dateTo = document.getElementById("logDateTo")?.value || "";
-    const params = new URLSearchParams({ search, category, date_from: dateFrom, date_to: dateTo, limit: "200" });
-    const res = await this.api(`/api/logs?${params.toString()}`);
-    const tbody = document.getElementById("logsTableBody");
-    if (!tbody || !res.ok) return;
-
-    if (!res.logs.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-muted">No matching mission logs</td></tr>`;
-      return;
-    }
-    tbody.innerHTML = res.logs
-      .map(
-        (r) => `<tr>
-          <td>${r.id}</td>
-          <td>${this.escapeHtml(r.timestamp)}</td>
-          <td>${this.escapeHtml(r.category)}</td>
-          <td>${this.escapeHtml(r.level)}</td>
-          <td>${this.escapeHtml(r.message)}</td>
-          <td>${r.image_ref ? `<a href="/api/captures/${encodeURIComponent(r.image_ref)}" target="_blank">${this.escapeHtml(r.image_ref)}</a>` : "--"}</td>
-        </tr>`
-      )
-      .join("");
-  },
-
-  async loadInitialEvents() {
-    const res = await this.api("/api/logs?limit=25");
-    if (!res.ok) return;
-    const list = document.getElementById("ovEventList");
-    if (!list) return;
-    list.innerHTML = "";
-    res.logs.slice().reverse().forEach((ev) => this.appendOverviewEvent(ev));
-  },
-
   async loadSystemInfo() {
     const res = await this.api("/api/system/info");
     if (!res.ok) return;
-    const sys = res.system;
-    const net = res.network;
-    const ai = res.ai;
-    const st = res.storage;
 
-    document.getElementById("setLocalIp").textContent = sys.local_ip;
-    if (document.getElementById("setCommMode")) {
-      document.getElementById("setCommMode").value = res.comm_mode || "USB_SERIAL";
+    const net = res.network || {};
+    const cam = res.camera || {};
+    const ai = res.ai || {};
+    const sys = res.system || {};
+    const sto = res.storage || {};
+
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el && v != null) el.value = v;
+    };
+    const setText = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+
+    // Sync Device Manager + Settings A-F
+    setVal("dmCommMode", res.comm_mode || "USB_SERIAL");
+    setVal("dmUdpPort", net.udp_port || 4210);
+    setVal("dmCamIp", cam.camera_ip || "10.159.217.26");
+    setVal("dmCamPort", cam.stream_port || 81);
+    setVal("dmCamUrl", cam.esp32_cam_url || "http://10.159.217.26:81/stream");
+
+    setVal("setCommMode", res.comm_mode || "USB_SERIAL");
+    setVal("setUdpPort", net.udp_port || 4210);
+    setVal("setTimeoutSec", net.esp32_timeout_sec || 3.0);
+    setVal("setHistorySize", net.history_size || 300);
+
+    setVal("setCamSource", cam.source_type || "esp32cam");
+    setVal("setCamIndex", cam.camera_index ?? 0);
+    setVal("setCamIp", cam.camera_ip || "10.159.217.26");
+    setVal("setCamPort", cam.stream_port || 81);
+    setVal("setEsp32CamUrl", cam.esp32_cam_url || "http://10.159.217.26:81/stream");
+    setVal("setCamTimeout", cam.connect_timeout || 4.0);
+    setVal("setCamAutoReconnect", cam.auto_reconnect === false ? "false" : "true");
+
+    setVal("setModelPath", ai.model_path || "models/yolov8n.pt");
+    setVal("setConfidence", ai.confidence ?? 0.45);
+    setVal("setAiDevice", ai.device_pref || "auto");
+    setVal("setFrameSkip", ai.frame_skip ?? 2);
+    setText("setGpuName", sys.cuda_available ? `${sys.gpu_name} (CUDA)` : `CPU (${sys.cpu_name || "Host"})`);
+    setText("setCapturesDir", sto.captures_dir || "--");
+    setText("setDbPath", sto.database_path || "--");
+  },
+
+  async fetchStatus() {
+    const res = await this.api("/api/status");
+    const topSys = document.getElementById("topSysStatus");
+    const dotSys = document.getElementById("dotSys");
+
+    if (!res.ok) {
+      if (topSys && dotSys) {
+        topSys.textContent = "OFFLINE";
+        dotSys.className = "dot dot-critical";
+      }
+      return;
     }
-    document.getElementById("setUdpPort").value = net.udp_port;
-    document.getElementById("setTimeout").value = net.esp32_timeout_sec;
-    document.getElementById("setHistorySize").value = net.history_size;
 
-    document.getElementById("setGpuName").textContent = sys.gpu.gpu_device_name;
-    document.getElementById("setCudaAvail").textContent = sys.gpu.cuda_available ? "YES (CUDA ACTIVE)" : "NO (CPU FALLBACK)";
-    document.getElementById("setModelPath").value = ai.model_path;
-    document.getElementById("setAiDevice").value = ai.device_pref;
-    document.getElementById("setFrameSkip").value = ai.frame_skip;
+    if (topSys && dotSys) {
+      topSys.textContent = "ONLINE";
+      dotSys.className = "dot dot-success";
+    }
 
-    document.getElementById("setCapturesDir").textContent = st.captures_dir;
-    document.getElementById("setDbPath").textContent = st.database_path;
-    document.getElementById("setCpuPct").textContent = `${sys.cpu_percent}%`;
-    document.getElementById("setMemPct").textContent = `${sys.memory_percent}% (${sys.memory_used_gb}/${sys.memory_total_gb} GB)`;
+    window.CockpitTelemetry?.applyState(res.telemetry, res.serial, res.comm_mode);
+    window.CockpitCamera?.applyStatus(res.camera, res.cam_serial);
+    window.CockpitDetection?.applyStatus(res.detection);
+    window.CockpitTracking?.applyStatus(res.tracking);
+    this.updateTopAiPill(res.detection, res.tracking);
 
-    if (res.camera) {
-      const cam = res.camera;
-      if (document.getElementById("setCamSource")) document.getElementById("setCamSource").value = cam.source_type || "esp32cam";
-      if (document.getElementById("camSourceSelect")) document.getElementById("camSourceSelect").value = cam.source_type || "esp32cam";
-      if (document.getElementById("setCamIp")) document.getElementById("setCamIp").value = cam.camera_ip || "";
-      if (document.getElementById("setCamPort")) document.getElementById("setCamPort").value = cam.stream_port || 81;
-      if (document.getElementById("setEsp32CamUrl")) document.getElementById("setEsp32CamUrl").value = cam.esp32_cam_url || "";
-      if (document.getElementById("setCamTimeout")) document.getElementById("setCamTimeout").value = cam.connect_timeout || 4.0;
-      if (document.getElementById("setCamAutoReconnect")) document.getElementById("setCamAutoReconnect").value = String(Boolean(cam.auto_reconnect));
+    if (res.system?.active_mission_id || res.active_mission_id) {
+      const mid = res.active_mission_id;
+      if (mid && document.getElementById("ovActiveMission")) {
+        document.getElementById("ovActiveMission").textContent = mid;
+      }
     }
   },
 
-  init() {
-    if (window.lucide) window.lucide.createIcons();
+  initSocket() {
+    if (!window.io) return;
+    this.socket = io();
 
-    document.querySelectorAll(".nav-item").forEach((btn) => {
-      btn.addEventListener("click", () => this.switchView(btn.dataset.view));
-    });
-    document.getElementById("topSettingsBtn")?.addEventListener("click", () => this.switchView("settings"));
-    document.getElementById("mobileMenuBtn")?.addEventListener("click", () => {
-      document.getElementById("sidebar")?.classList.toggle("open");
-    });
-
-    // Local clock
-    setInterval(() => {
-      const el = document.getElementById("localClock");
-      if (el) el.textContent = new Date().toLocaleTimeString();
-    }, 1000);
-
-    // Logs controls
-    document.getElementById("btnLogsRefresh")?.addEventListener("click", () => this.loadMissionLogs());
-    document.getElementById("btnLogsClear")?.addEventListener("click", async () => {
-      if (!confirm("Clear all mission log records from SQLite?")) return;
-      const res = await this.api("/api/logs/clear", { method: "POST" });
-      if (res.ok) {
-        this.toast(`Cleared ${res.deleted} log records`, "success");
-        this.loadMissionLogs();
+    this.socket.on("connect", () => {
+      const topSys = document.getElementById("topSysStatus");
+      const dotSys = document.getElementById("dotSys");
+      if (topSys && dotSys) {
+        topSys.textContent = "ONLINE";
+        dotSys.className = "dot dot-success";
       }
     });
 
-    // Settings save
-    document.getElementById("btnSaveSettings")?.addEventListener("click", async () => {
-      const payload = {
-        comm_mode: document.getElementById("setCommMode")?.value || "USB_SERIAL",
-        udp_port: parseInt(document.getElementById("setUdpPort").value, 10),
-        esp32_timeout_sec: parseFloat(document.getElementById("setTimeout").value),
-        history_size: parseInt(document.getElementById("setHistorySize").value, 10),
-        model_path: document.getElementById("setModelPath").value,
-        ai_device: document.getElementById("setAiDevice").value,
-        frame_skip: parseInt(document.getElementById("setFrameSkip").value, 10),
-        camera_source: document.getElementById("setCamSource")?.value || "esp32cam",
-        camera_ip: document.getElementById("setCamIp")?.value.trim(),
-        stream_port: parseInt(document.getElementById("setCamPort")?.value || "81", 10),
-        esp32_cam_url: document.getElementById("setEsp32CamUrl")?.value.trim(),
-        connect_timeout: parseFloat(document.getElementById("setCamTimeout")?.value || "4.0"),
-        auto_reconnect: document.getElementById("setCamAutoReconnect")?.value === "true",
-      };
-      const res = await this.api("/api/settings", { method: "POST", body: JSON.stringify(payload) });
-      if (res.ok) {
-        this.toast("Settings applied", "success");
-        this.refreshStatus();
-      } else {
-        this.toast(res.error || "Failed to apply settings", "error");
+    this.socket.on("disconnect", () => {
+      const topSys = document.getElementById("topSysStatus");
+      const dotSys = document.getElementById("dotSys");
+      if (topSys && dotSys) {
+        topSys.textContent = "OFFLINE";
+        dotSys.className = "dot dot-critical";
       }
     });
 
-    // Keep Camera IP / Port synced with Stream URL input when user edits IP or Port
-    const syncCamUrl = () => {
-      const ip = document.getElementById("setCamIp")?.value.trim();
-      const port = document.getElementById("setCamPort")?.value.trim() || "81";
-      const urlEl = document.getElementById("setEsp32CamUrl");
-      if (ip && urlEl) {
-        urlEl.value = `http://${ip}:${port}/stream`;
-      }
-    };
-    document.getElementById("setCamIp")?.addEventListener("input", syncCamUrl);
-    document.getElementById("setCamPort")?.addEventListener("input", syncCamUrl);
-
-    // Test Camera Connection
-    document.getElementById("btnTestCamConn")?.addEventListener("click", async () => {
-      const badge = document.getElementById("setCamTestBadge");
-      const resEl = document.getElementById("setCamTestResult");
-      if (badge) { badge.textContent = "TESTING..."; badge.className = "badge badge-warning mono"; }
-      const payload = {
-        source_type: document.getElementById("setCamSource")?.value || "esp32cam",
-        camera_ip: document.getElementById("setCamIp")?.value.trim(),
-        stream_port: parseInt(document.getElementById("setCamPort")?.value || "81", 10),
-        esp32_cam_url: document.getElementById("setEsp32CamUrl")?.value.trim(),
-        connect_timeout: parseFloat(document.getElementById("setCamTimeout")?.value || "4.0"),
-      };
-      const res = await this.api("/api/camera/test", { method: "POST", body: JSON.stringify(payload) });
-      if (badge) {
-        badge.textContent = res.ok ? "REACHABLE" : "UNREACHABLE";
-        badge.className = res.ok ? "badge badge-success mono" : "badge badge-critical mono";
-      }
-      if (resEl) {
-        resEl.textContent = res.message || res.error || "--";
-        resEl.className = res.ok ? "mono text-success" : "mono text-critical";
-      }
-      this.toast(res.message || res.error, res.ok ? "success" : "error");
+    this.socket.on("telemetry_update", (state) => {
+      window.CockpitTelemetry?.applyState(state, state.serial, state.comm_mode);
     });
+    this.socket.on("camera_status_update", (cam) => {
+      window.CockpitCamera?.applyStatus(cam, null);
+    });
+    this.socket.on("cam_serial_update", (camSerial) => {
+      window.CockpitCamera?.applyCamSerialStatus(camSerial);
+    });
+    this.socket.on("detection_update", (det) => {
+      window.CockpitDetection?.applyStatus(det);
+    });
+    this.socket.on("tracking_update", (trk) => {
+      window.CockpitTracking?.applyStatus(trk);
+    });
+    this.socket.on("event_log", (ev) => {
+      this.appendOverviewEvent(ev);
+    });
+  },
 
-    // Restored Main ESP32 USB Serial Controls
-    document.getElementById("btnSerialRefresh")?.addEventListener("click", () => {
-      this.refreshSerialPorts();
+  bindDeviceAndSettingsControls() {
+    // Device 01: Main ESP32 Serial & UDP
+    document.getElementById("btnRefreshPorts")?.addEventListener("click", async () => {
+      await this.refreshSerialPorts();
+      window.CockpitMissionsDiag?.loadDiagnostics();
       this.toast("COM ports refreshed", "info");
     });
 
     document.getElementById("btnSerialConnect")?.addEventListener("click", async () => {
-      const port = document.getElementById("serialPortSelect")?.value || "";
-      const baudrate = parseInt(document.getElementById("serialBaudSelect")?.value || "115200", 10);
+      const port = document.getElementById("serialPortSelect")?.value;
+      const baudrate = Number(document.getElementById("serialBaudSelect")?.value || 115200);
       if (!port) {
-        this.toast("Select a COM port first", "error");
+        this.toast("Select a valid COM port for Main ESP32", "warning");
         return;
       }
       const res = await this.api("/api/serial/connect", {
         method: "POST",
         body: JSON.stringify({ port, baudrate }),
       });
-      this.toast(res.message || res.error || "Serial connect failed", res.ok ? "success" : "error");
-      this.refreshStatus();
+      this.toast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      this.fetchStatus();
+      window.CockpitMissionsDiag?.loadDiagnostics();
     });
 
     document.getElementById("btnSerialDisconnect")?.addEventListener("click", async () => {
       const res = await this.api("/api/serial/disconnect", { method: "POST" });
-      this.toast(res.message || "ESP32 USB disconnected", "info");
-      this.refreshStatus();
+      this.toast(res.ok ? res.message : res.error, res.ok ? "info" : "error");
+      this.fetchStatus();
+      window.CockpitMissionsDiag?.loadDiagnostics();
     });
 
-    // Optional UDP Flight Controller Controls
-    document.getElementById("btnUdpStart")?.addEventListener("click", async () => {
-      const port = parseInt(document.getElementById("setUdpPort")?.value || "4210", 10);
+    document.getElementById("dmCommMode")?.addEventListener("change", async (e) => {
+      const mode = e.target.value;
+      const res = await this.api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify({ comm_mode: mode }),
+      });
+      this.toast(res.ok ? `Communication mode switched to ${mode}` : res.error, res.ok ? "success" : "error");
+      this.fetchStatus();
+    });
+
+    document.getElementById("btnDmUdpStart")?.addEventListener("click", async () => {
+      const port = Number(document.getElementById("dmUdpPort")?.value || 4210);
       const res = await this.api("/api/telemetry/udp/start", {
         method: "POST",
         body: JSON.stringify({ port }),
       });
       this.toast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
-      this.refreshStatus();
+      this.fetchStatus();
+      this.loadSystemInfo();
     });
 
-    document.getElementById("btnUdpStop")?.addEventListener("click", async () => {
-      const res = await this.api("/api/telemetry/udp/stop", { method: "POST", body: JSON.stringify({}) });
-      this.toast(res.message || "UDP stopped", "info");
-      this.refreshStatus();
+    document.getElementById("btnDmUdpStop")?.addEventListener("click", async () => {
+      const res = await this.api("/api/telemetry/udp/stop", { method: "POST" });
+      this.toast(res.ok ? res.message : res.error, res.ok ? "info" : "error");
+      this.fetchStatus();
     });
 
-    // Section B: ESP32-CAM USB Serial & Stream Controls
-    document.getElementById("btnCamSerialRefresh")?.addEventListener("click", () => {
-      this.refreshSerialPorts();
-      this.toast("COM ports refreshed", "info");
-    });
-
+    // Device 02: ESP32-CAM USB Serial Diagnostics
     document.getElementById("btnCamSerialConnect")?.addEventListener("click", async () => {
-      const port = document.getElementById("camSerialPortSelect")?.value || "";
-      const baudrate = parseInt(document.getElementById("camSerialBaudSelect")?.value || "115200", 10);
+      const port = document.getElementById("camSerialPortSelect")?.value;
+      const baudrate = Number(document.getElementById("camSerialBaudSelect")?.value || 115200);
       if (!port) {
-        this.toast("Select a COM port first", "error");
+        this.toast("Select an ESP32-CAM COM port", "warning");
         return;
       }
       const res = await this.api("/api/camera/serial/connect", {
         method: "POST",
         body: JSON.stringify({ port, baudrate }),
       });
-      this.toast(res.message || res.error, res.ok ? "success" : "error");
-      this.refreshStatus();
+      if (res.cam_serial) window.CockpitCamera?.applyCamSerialStatus(res.cam_serial);
+      this.toast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      window.CockpitMissionsDiag?.loadDiagnostics();
     });
 
     document.getElementById("btnCamSerialDisconnect")?.addEventListener("click", async () => {
       const res = await this.api("/api/camera/serial/disconnect", { method: "POST" });
-      this.toast(res.message || "ESP32-CAM USB disconnected", "info");
-      this.refreshStatus();
+      if (res.cam_serial) window.CockpitCamera?.applyCamSerialStatus(res.cam_serial);
+      this.toast("ESP32-CAM USB serial disconnected", "info");
+      window.CockpitMissionsDiag?.loadDiagnostics();
     });
 
-    document.getElementById("btnSetCamStart")?.addEventListener("click", () => {
-      if (window.CockpitCamera) window.CockpitCamera.startStream();
-    });
-    document.getElementById("btnSetCamStop")?.addEventListener("click", () => {
-      if (window.CockpitCamera) window.CockpitCamera.stopStream();
+    // Device 02: Independent Wi-Fi Stream Controls
+    const syncDmUrlFromIpPort = () => {
+      const ip = document.getElementById("dmCamIp")?.value?.trim();
+      const port = document.getElementById("dmCamPort")?.value?.trim();
+      const urlEl = document.getElementById("dmCamUrl");
+      if (ip && port && urlEl) urlEl.value = `http://${ip}:${port}/stream`;
+    };
+    document.getElementById("dmCamIp")?.addEventListener("input", syncDmUrlFromIpPort);
+    document.getElementById("dmCamPort")?.addEventListener("input", syncDmUrlFromIpPort);
+
+    document.getElementById("btnDmCamTest")?.addEventListener("click", async () => {
+      const probeEl = document.getElementById("dmCamProbeResult");
+      if (probeEl) probeEl.textContent = "Probing ESP32-CAM...";
+      const res = await this.api("/api/camera/test", {
+        method: "POST",
+        body: JSON.stringify({
+          source_type: "esp32cam",
+          camera_ip: document.getElementById("dmCamIp")?.value?.trim(),
+          stream_port: Number(document.getElementById("dmCamPort")?.value || 81),
+          esp32_cam_url: document.getElementById("dmCamUrl")?.value?.trim(),
+        }),
+      });
+      if (probeEl) {
+        probeEl.textContent = res.ok ? `REACHABLE (${res.latency_ms} ms)` : res.message || res.error || "UNREACHABLE";
+      }
+      this.toast(res.message || res.error, res.ok ? "success" : "error");
     });
 
-    // WebSocket setup
-    if (window.io) {
-      this.socket = io();
-      this.socket.on("connect", () => {
-        const wsEl = document.getElementById("setWsStatus");
-        if (wsEl) wsEl.textContent = "CONNECTED";
+    document.getElementById("btnDmCamSave")?.addEventListener("click", async () => {
+      const res = await this.api("/api/camera/config", {
+        method: "POST",
+        body: JSON.stringify({
+          source_type: "esp32cam",
+          camera_ip: document.getElementById("dmCamIp")?.value?.trim(),
+          stream_port: Number(document.getElementById("dmCamPort")?.value || 81),
+          esp32_cam_url: document.getElementById("dmCamUrl")?.value?.trim(),
+        }),
       });
-      this.socket.on("disconnect", () => {
-        const wsEl = document.getElementById("setWsStatus");
-        if (wsEl) wsEl.textContent = "DISCONNECTED";
+      this.toast(res.ok ? "ESP32-CAM configuration saved" : res.error, res.ok ? "success" : "error");
+      this.fetchStatus();
+    });
+
+    document.getElementById("btnDmCamStart")?.addEventListener("click", () => {
+      window.CockpitCamera?.startCamera({
+        source_type: "esp32cam",
+        camera_ip: document.getElementById("dmCamIp")?.value?.trim(),
+        stream_port: Number(document.getElementById("dmCamPort")?.value || 81),
+        esp32_cam_url: document.getElementById("dmCamUrl")?.value?.trim(),
       });
-      this.socket.on("telemetry_update", (state) => {
-        if (window.CockpitTelemetry) window.CockpitTelemetry.applyState(state);
+    });
+
+    document.getElementById("btnDmCamStop")?.addEventListener("click", () => {
+      window.CockpitCamera?.stopCamera();
+    });
+
+    // Settings A-F Save
+    document.getElementById("btnSaveSettings")?.addEventListener("click", async () => {
+      const payload = {
+        comm_mode: document.getElementById("setCommMode")?.value,
+        udp_port: Number(document.getElementById("setUdpPort")?.value || 4210),
+        esp32_timeout_sec: Number(document.getElementById("setTimeoutSec")?.value || 3.0),
+        history_size: Number(document.getElementById("setHistorySize")?.value || 300),
+        camera_source: document.getElementById("setCamSource")?.value,
+        camera_index: Number(document.getElementById("setCamIndex")?.value || 0),
+        camera_ip: document.getElementById("setCamIp")?.value?.trim(),
+        stream_port: Number(document.getElementById("setCamPort")?.value || 81),
+        esp32_cam_url: document.getElementById("setEsp32CamUrl")?.value?.trim(),
+        connect_timeout: Number(document.getElementById("setCamTimeout")?.value || 4.0),
+        auto_reconnect: document.getElementById("setCamAutoReconnect")?.value === "true",
+        model_path: document.getElementById("setModelPath")?.value?.trim(),
+        confidence: Number(document.getElementById("setConfidence")?.value || 0.45),
+        ai_device: document.getElementById("setAiDevice")?.value,
+        frame_skip: Number(document.getElementById("setFrameSkip")?.value || 2),
+      };
+      const res = await this.api("/api/settings", {
+        method: "POST",
+        body: JSON.stringify(payload),
       });
-      this.socket.on("detection_update", (det) => {
-        if (window.CockpitDetection) window.CockpitDetection.applyStatus(det);
+      this.toast(res.ok ? "All settings applied and saved" : res.error, res.ok ? "success" : "error");
+      this.fetchStatus();
+      this.loadSystemInfo();
+    });
+
+    // UI Preference toggles persisted locally
+    const prefCol = document.getElementById("setPrefSidebarCollapsed");
+    if (prefCol) {
+      prefCol.checked = localStorage.getItem("cockpit_sidebar_collapsed") === "true";
+      prefCol.addEventListener("change", () => {
+        localStorage.setItem("cockpit_sidebar_collapsed", String(prefCol.checked));
+        document.body.classList.toggle("sidebar-collapsed", prefCol.checked);
       });
-      this.socket.on("tracking_update", (trk) => {
-        if (window.CockpitTracking) window.CockpitTracking.applyStatus(trk);
+    }
+    const prefAutoDiag = document.getElementById("setPrefAutoDiag");
+    if (prefAutoDiag) {
+      prefAutoDiag.addEventListener("change", () => {
+        this.autoDiagEnabled = prefAutoDiag.checked;
       });
-      this.socket.on("event_log", (ev) => this.appendOverviewEvent(ev));
+    }
+  },
+
+  initShellControls() {
+    // Render Lucide icons
+    if (window.lucide?.createIcons) {
+      window.lucide.createIcons();
     }
 
-    this.loadInitialEvents();
-    this.refreshStatus();
-    setInterval(() => this.refreshStatus(), 2000);
+    // Restore sidebar collapsed state on desktop
+    if (localStorage.getItem("cockpit_sidebar_collapsed") === "true") {
+      document.body.classList.add("sidebar-collapsed");
+    }
+
+    // Sidebar toggle (desktop collapse + mobile drawer)
+    document.getElementById("sidebarToggleBtn")?.addEventListener("click", () => {
+      if (window.innerWidth <= 960) {
+        document.getElementById("sidebar")?.classList.toggle("mobile-open");
+      } else {
+        const collapsed = document.body.classList.toggle("sidebar-collapsed");
+        localStorage.setItem("cockpit_sidebar_collapsed", String(collapsed));
+      }
+    });
+
+    // Navigation bindings (sidebar + pills + quick links)
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.addEventListener("click", () => this.switchView(btn.dataset.view));
+    });
+    document.querySelectorAll("[data-nav]").forEach((el) => {
+      el.addEventListener("click", () => this.switchView(el.dataset.nav));
+    });
+
+    // Notification popover
+    const bell = document.getElementById("notifBellBtn");
+    const pop = document.getElementById("notifPopover");
+    bell?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      pop?.classList.toggle("hidden");
+      this.unreadNotifs = 0;
+      const badge = document.getElementById("notifCountBadge");
+      if (badge) badge.classList.add("hidden");
+    });
+    document.getElementById("btnNotifClear")?.addEventListener("click", () => {
+      const list = document.getElementById("notifList");
+      if (list) list.innerHTML = `<div class="text-muted" style="font-size:11px;padding:8px;">No recent alerts.</div>`;
+    });
+    document.addEventListener("click", (e) => {
+      if (pop && !pop.contains(e.target) && e.target !== bell) {
+        pop.classList.add("hidden");
+      }
+    });
+
+    // Detail & Lightbox modal close handlers
+    document.getElementById("detailModalClose")?.addEventListener("click", () => document.getElementById("cockpitDetailModal")?.classList.add("hidden"));
+    document.getElementById("detailModalDone")?.addEventListener("click", () => document.getElementById("cockpitDetailModal")?.classList.add("hidden"));
+    document.getElementById("lightboxClose")?.addEventListener("click", () => document.getElementById("cockpitLightbox")?.classList.add("hidden"));
+    document.getElementById("lightboxDone")?.addEventListener("click", () => document.getElementById("cockpitLightbox")?.classList.add("hidden"));
+
+    // Live topbar clock
+    const updateClock = () => {
+      const el = document.getElementById("topClock");
+      if (el) el.textContent = new Date().toLocaleTimeString([], { hour12: false });
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+  },
+
+  async init() {
+    this.initShellControls();
+    window.CockpitTelemetry?.initCharts();
+    window.CockpitTelemetry?.bindControls();
+    window.CockpitCamera?.bindControls();
+    window.CockpitDetection?.bindControls();
+    window.CockpitTracking?.bindControls();
+    window.CockpitCamouflage?.bindControls();
+    window.CockpitMissionsDiag?.bindControls();
+    this.bindDeviceAndSettingsControls();
+
+    this.initSocket();
+    await this.refreshSerialPorts();
+    await this.fetchStatus();
+    await this.loadSystemInfo();
+    await window.CockpitMissionsDiag?.loadMissions();
+
+    // Load initial recent events for Overview
+    const logsRes = await this.api("/api/logs?limit=25");
+    if (logsRes.ok && logsRes.logs?.length) {
+      const ovList = document.getElementById("ovEventList");
+      if (ovList) ovList.innerHTML = "";
+      [...logsRes.logs].reverse().forEach((ev) => this.appendOverviewEvent(ev));
+    }
+
+    // Periodic authoritative status sync every 5s
+    setInterval(() => {
+      if (this.autoDiagEnabled) {
+        this.fetchStatus();
+        if (this.activeView === "diagnostics" || this.activeView === "ai_compute") {
+          window.CockpitMissionsDiag?.loadDiagnostics();
+        }
+      }
+    }, 5000);
   },
 };
 

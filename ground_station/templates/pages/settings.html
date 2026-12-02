@@ -1,0 +1,145 @@
+<!-- PAGE 12: SYSTEM SETTINGS (SUBSECTIONS A–F) -->
+<section class="view-section" id="view-settings">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="panel-title"><i data-lucide="sliders-horizontal"></i> Ground Station Configuration (Sections A &ndash; F)</span>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-sm btn-primary" id="btnSaveSettings">Save &amp; Apply All Settings</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- A. Telemetry Connection Settings -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">A. Telemetry Connection Settings</span></div>
+      <div class="form-grid">
+        <div class="form-field full-span">
+          <label>Primary Telemetry Mode</label>
+          <select id="setCommMode" class="select">
+            <option value="USB_SERIAL">USB_SERIAL (Default — Direct Cable)</option>
+            <option value="UDP_WIFI">UDP_WIFI (Wireless UDP Port 4210)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>UDP Port</label>
+          <input type="number" id="setUdpPort" class="input" value="4210" min="1024" max="65535" />
+        </div>
+        <div class="form-field">
+          <label>Packet Timeout (sec)</label>
+          <input type="number" id="setTimeoutSec" class="input" value="3.0" step="0.5" min="1" max="30" />
+        </div>
+        <div class="form-field">
+          <label>Telemetry History Buffer Size</label>
+          <input type="number" id="setHistorySize" class="input" value="300" min="30" max="2000" />
+        </div>
+        <div class="form-field">
+          <label>Main ESP32 Quick Link</label>
+          <button class="btn btn-sm" data-nav="devices">Open Device Manager</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- B. Camera Settings -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">B. Camera Settings</span>
+        <span class="badge badge-muted mono" id="setCamStreamBadge">DISCONNECTED</span>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Default Camera Source</label>
+          <select id="setCamSource" class="select">
+            <option value="esp32cam">ESP32-CAM OV2640 (Wi-Fi)</option>
+            <option value="webcam">Laptop Webcam</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Webcam Device Index</label>
+          <input type="number" id="setCamIndex" class="input" value="0" min="0" max="10" />
+        </div>
+        <div class="form-field">
+          <label>ESP32-CAM IP Address</label>
+          <input type="text" id="setCamIp" class="input" value="10.159.217.26" />
+        </div>
+        <div class="form-field">
+          <label>Stream Port</label>
+          <input type="number" id="setCamPort" class="input" value="81" min="1" max="65535" />
+        </div>
+        <div class="form-field full-span">
+          <label>Camera Stream URL</label>
+          <input type="text" id="setEsp32CamUrl" class="input" value="http://10.159.217.26:81/stream" />
+        </div>
+        <div class="form-field">
+          <label>Connection Timeout (sec)</label>
+          <input type="number" id="setCamTimeout" class="input" value="4.0" step="0.5" min="1" max="30" />
+        </div>
+        <div class="form-field">
+          <label>Auto-Reconnect</label>
+          <select id="setCamAutoReconnect" class="select">
+            <option value="true">Enabled</option>
+            <option value="false">Disabled</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- C. AI Engine Settings -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">C. AI Engine Settings</span></div>
+      <div class="form-grid">
+        <div class="form-field full-span">
+          <label>YOLO Model Path</label>
+          <input type="text" id="setModelPath" class="input" value="models/yolov8n.pt" />
+        </div>
+        <div class="form-field">
+          <label>Default Confidence Threshold</label>
+          <input type="number" id="setConfidence" class="input" value="0.45" step="0.05" min="0.1" max="0.95" />
+        </div>
+        <div class="form-field">
+          <label>AI Compute Device</label>
+          <select id="setAiDevice" class="select">
+            <option value="auto">Auto (CUDA if available)</option>
+            <option value="cuda">CUDA GPU</option>
+            <option value="cpu">CPU</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Frame Skip</label>
+          <input type="number" id="setFrameSkip" class="input" value="2" min="1" max="10" />
+        </div>
+        <div class="form-field">
+          <label>Hardware Summary</label>
+          <strong class="mono" id="setGpuName" style="font-size:11.5px;padding-top:6px;">--</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- D & E & F: Storage, UI Preferences, Demo Mode -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">D. Storage &amp; Database | E. UI Preferences</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>Captures Directory</span><strong class="mono" id="setCapturesDir" style="font-size:11px;">--</strong></div>
+        <div class="kv-row"><span>SQLite Database</span><strong class="mono" id="setDbPath" style="font-size:11px;">--</strong></div>
+      </div>
+      <div class="form-grid" style="margin-top:6px;">
+        <div class="form-field full-span">
+          <label class="checkbox-row">
+            <input type="checkbox" id="setPrefSidebarCollapsed" />
+            Collapse Navigation Sidebar by Default
+          </label>
+        </div>
+        <div class="form-field full-span">
+          <label class="checkbox-row">
+            <input type="checkbox" id="setPrefAutoDiag" checked />
+            Auto-Refresh Diagnostics &amp; Status Every 5 Seconds
+          </label>
+        </div>
+      </div>
+      <div class="toolbar-group" style="margin-top:8px;">
+        <button class="btn btn-sm btn-warning" id="btnSetToggleDemo">Toggle Simulated Telemetry Demo</button>
+        <button class="btn btn-sm btn-danger" id="btnSetClearLogs">Clear Event Database</button>
+      </div>
+    </div>
+  </div>
+</section>

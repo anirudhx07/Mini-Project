@@ -2,86 +2,166 @@
 
 window.CockpitTracking = {
   streaming: false,
+  lastRunning: false,
+  lastTracks: [],
 
   applyStatus(trk) {
     if (!trk) return;
     const running = Boolean(trk.running);
-    document.getElementById("trkStateBadge").textContent = running ? "ACTIVE" : "INACTIVE";
-    document.getElementById("trkStateBadge").className = running ? "badge badge-success mono" : "badge badge-muted mono";
-    document.getElementById("trkModeText").textContent = trk.tracker_mode || "ByteTrack";
-    document.getElementById("trkActiveCount").textContent = trk.active_count || 0;
-    document.getElementById("trkUniqueCount").textContent = trk.total_unique_ids || 0;
-    document.getElementById("trkPerfMeta").textContent = `${trk.inference_ms || 0} ms • ${trk.fps || 0} FPS`;
+    this.lastRunning = running;
+    this.lastTracks = trk.tracks || [];
 
-    const img = document.getElementById("trkLiveImg");
-    const ph = document.getElementById("trkLivePlaceholder");
-    const msg = document.getElementById("trkPlaceholderMsg");
-    if (msg && trk.error) msg.textContent = trk.error;
-
-    if (running && !this.streaming) {
-      img.src = `/api/tracking/stream?t=${Date.now()}`;
-      img.classList.remove("hidden");
-      ph.classList.add("hidden");
-      this.streaming = true;
-    } else if (!running && this.streaming) {
-      img.removeAttribute("src");
-      img.classList.add("hidden");
-      ph.classList.remove("hidden");
-      this.streaming = false;
+    const badge = document.getElementById("trkStatusBadge");
+    if (badge) {
+      badge.textContent = running ? trk.tracker_mode || "ACTIVE" : "IDLE";
+      badge.className = running ? "badge badge-success mono" : "badge badge-muted mono";
     }
+    document.getElementById("trkFpsBadge") && (document.getElementById("trkFpsBadge").textContent = `${trk.fps || 0} FPS`);
+    document.getElementById("trkInfBadge") && (document.getElementById("trkInfBadge").textContent = `${trk.inference_ms || 0} ms`);
 
-    const tbody = document.getElementById("trkTableBody");
-    if (tbody) {
-      const list = trk.tracks || [];
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="4" class="text-muted">${running ? "No active tracks" : "Tracking inactive"}</td></tr>`;
+    const warn = document.getElementById("trkUnavailableMsg");
+    if (warn) {
+      if (trk.error) {
+        warn.textContent = trk.error;
+        warn.classList.remove("hidden");
       } else {
-        tbody.innerHTML = list
-          .map(
-            (t) => `<tr class="${t.selected ? "text-warning" : ""}">
-              <td>#${t.track_id}</td>
-              <td>${window.CockpitApp.escapeHtml(t.class_name)}</td>
-              <td>${t.confidence}%</td>
-              <td>${t.trail_len || 0} pts</td>
-            </tr>`
-          )
-          .join("");
+        warn.textContent = "";
+        warn.classList.add("hidden");
       }
     }
+
+    const img = document.getElementById("trkFeedImg");
+    const ph = document.getElementById("trkFeedPlaceholder");
+    if (running && !this.streaming) {
+      this.streaming = true;
+      if (img && ph) {
+        img.src = `/api/tracking/stream?t=${Date.now()}`;
+        img.classList.remove("hidden");
+        ph.classList.add("hidden");
+      }
+    } else if (!running && this.streaming) {
+      this.streaming = false;
+      if (img && ph) {
+        img.removeAttribute("src");
+        img.classList.add("hidden");
+        ph.classList.remove("hidden");
+      }
+    }
+
+    this.renderTracks(trk);
+    window.CockpitApp?.updateTopAiPill();
   },
 
-  init() {
+  renderTracks(trk) {
+    const app = window.CockpitApp;
+    const tracks = trk.tracks || [];
+    const selId = trk.selected_track_id;
+    const locked = tracks.find((t) => t.track_id === selId) || null;
+
+    const setT = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+
+    if (locked) {
+      const [x1, y1, x2, y2] = locked.bbox || [0, 0, 0, 0];
+      const cx = Math.round((x1 + x2) / 2);
+      const cy = Math.round((y1 + y2) / 2);
+      setT("trkLockedHeader", `LOCKED ID #${locked.track_id} (${locked.class_name})`);
+      setT("trkLockedId", `#${locked.track_id}`);
+      setT("trkLockedClass", locked.class_name);
+      setT("trkLockedConf", `${locked.confidence}%`);
+      setT("trkLockedBbox", `[${x1}, ${y1}, ${x2}, ${y2}]`);
+      setT("trkLockedCenter", `(${cx}, ${cy})`);
+      setT("trkLockedState", "LOCKED");
+    } else {
+      setT("trkLockedHeader", trk.running ? `TRACKING (${tracks.length} ACTIVE)` : "NO LOCK");
+      setT("trkLockedId", selId != null ? `#${selId} (SEARCHING)` : "--");
+      setT("trkLockedClass", "--");
+      setT("trkLockedConf", "--");
+      setT("trkLockedBbox", "--");
+      setT("trkLockedCenter", "--");
+      setT("trkLockedState", trk.running ? "SCANNING" : "IDLE");
+    }
+
+    const list = document.getElementById("trkTargetList");
+    if (!list) return;
+    if (!tracks.length) {
+      list.innerHTML = `<div class="text-muted" style="font-size:12px;">No active tracks.</div>`;
+      return;
+    }
+
+    list.innerHTML = tracks
+      .map(
+        (t) => `
+      <div class="target-chip ${t.track_id === selId ? "locked" : ""}" data-track-id="${t.track_id}">
+        <span class="mono"><strong>#${t.track_id}</strong> ${app.escapeHtml(t.class_name)}</span>
+        <span class="badge ${t.track_id === selId ? "badge-success" : "badge-info"} mono">${t.confidence}%</span>
+      </div>`
+      )
+      .join("");
+
+    list.querySelectorAll(".target-chip").forEach((chip) => {
+      chip.addEventListener("click", async () => {
+        const tid = Number(chip.dataset.trackId);
+        const res = await app.api("/api/tracking/select", {
+          method: "POST",
+          body: JSON.stringify({ track_id: tid }),
+        });
+        if (res.ok) {
+          this.appendTrackEvent(`Target ID #${tid} locked`);
+          app.fetchStatus();
+        }
+      });
+    });
+  },
+
+  appendTrackEvent(msg) {
+    const feed = document.getElementById("trkEventList");
+    if (!feed) return;
+    const row = document.createElement("div");
+    row.className = "event-row";
+    row.textContent = `${new Date().toLocaleTimeString()} — ${msg}`;
+    feed.prepend(row);
+    while (feed.children.length > 30) feed.removeChild(feed.lastChild);
+  },
+
+  bindControls() {
+    const app = window.CockpitApp;
     document.getElementById("btnTrkStart")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/tracking/start", { method: "POST", body: JSON.stringify({}) });
-      if (res.ok) {
-        this.streaming = false;
-        this.applyStatus(res.tracking);
-        window.CockpitApp.toast(res.message, "success");
-      } else {
-        this.applyStatus(res.tracking);
-        window.CockpitApp.toast(res.message || res.error, "error");
-      }
+      const res = await app.api("/api/tracking/start", { method: "POST", body: JSON.stringify({}) });
+      if (res.tracking) this.applyStatus(res.tracking);
+      app.toast(res.ok ? res.message : res.error || res.message, res.ok ? "success" : "warning");
+      if (res.ok) this.appendTrackEvent("Tracking started");
     });
 
     document.getElementById("btnTrkStop")?.addEventListener("click", async () => {
-      const res = await window.CockpitApp.api("/api/tracking/stop", { method: "POST" });
-      if (res.ok) {
-        this.applyStatus(res.tracking);
-        window.CockpitApp.toast("Object tracking stopped", "info");
-      }
+      const res = await app.api("/api/tracking/stop", { method: "POST" });
+      if (res.tracking) this.applyStatus(res.tracking);
+      app.toast("Object tracking stopped", "info");
+      this.appendTrackEvent("Tracking stopped");
     });
 
-    document.getElementById("btnTrkSelect")?.addEventListener("click", async () => {
-      const val = document.getElementById("trkSelectInput").value;
-      const res = await window.CockpitApp.api("/api/tracking/select", {
-        method: "POST",
-        body: JSON.stringify({ track_id: val === "" ? null : parseInt(val, 10) }),
-      });
-      window.CockpitApp.toast(res.ok ? `Highlight ID updated` : res.error, res.ok ? "success" : "error");
+    document.getElementById("btnTrkReset")?.addEventListener("click", async () => {
+      await app.api("/api/tracking/select", { method: "POST", body: JSON.stringify({ track_id: null }) });
+      this.appendTrackEvent("Target lock released");
+      app.fetchStatus();
+    });
+
+    document.getElementById("btnTrkAutoLock")?.addEventListener("click", async () => {
+      if (!this.lastTracks.length) {
+        app.toast("No active tracked candidates to lock", "warning");
+        return;
+      }
+      const best = [...this.lastTracks].sort((a, b) => b.confidence - a.confidence)[0];
+      await app.api("/api/tracking/select", { method: "POST", body: JSON.stringify({ track_id: best.track_id }) });
+      this.appendTrackEvent(`Auto-locked top target #${best.track_id} (${best.class_name})`);
+      app.fetchStatus();
+    });
+
+    document.getElementById("btnTrkCapture")?.addEventListener("click", async () => {
+      const res = await app.api("/api/tracking/capture", { method: "POST" });
+      app.toast(res.ok ? `Tracked snapshot saved: ${res.filename}` : res.error, res.ok ? "success" : "error");
     });
   },
 };
-
-document.addEventListener("DOMContentLoaded", () => {
-  window.CockpitTracking.init();
-});

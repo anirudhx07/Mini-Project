@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}COCKPIT — Drone Ground Control Station{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Left Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo" title="COCKPIT GCS">
+          <i data-lucide="radar"></i>
+        </div>
+        <div class="brand-meta">
+          <div class="brand-title">COCKPIT</div>
+          <div class="brand-sub">SKYFORGE DRONE GCS</div>
+        </div>
+      </div>
+
+      <div class="nav-scroll">
+        <!-- GROUP 1: FLIGHT OPERATIONS -->
+        <div class="nav-group">
+          <div class="nav-section-label">Flight Operations</div>
+          <button class="nav-item active" data-view="overview" title="Overview">
+            <i data-lucide="layout-dashboard"></i>
+            <span class="nav-label">Overview</span>
+          </button>
+          <button class="nav-item" data-view="telemetry" title="Flight Telemetry">
+            <i data-lucide="activity"></i>
+            <span class="nav-label">Flight Telemetry</span>
+          </button>
+          <button class="nav-item" data-view="instruments" title="Flight Instruments">
+            <i data-lucide="compass"></i>
+            <span class="nav-label">Flight Instruments</span>
+          </button>
+          <button class="nav-item" data-view="logs" title="Mission Logs">
+            <i data-lucide="database"></i>
+            <span class="nav-label">Mission Logs</span>
+          </button>
+        </div>
+
+        <!-- GROUP 2: CAMERA & VISION -->
+        <div class="nav-group">
+          <div class="nav-section-label">Camera &amp; Vision</div>
+          <button class="nav-item" data-view="camera" title="Camera Feed">
+            <i data-lucide="video"></i>
+            <span class="nav-label">Camera Feed</span>
+          </button>
+          <button class="nav-item" data-view="detection" title="Object Detection">
+            <i data-lucide="scan-search"></i>
+            <span class="nav-label">Object Detection</span>
+          </button>
+          <button class="nav-item" data-view="tracking" title="Object Tracking">
+            <i data-lucide="crosshair"></i>
+            <span class="nav-label">Object Tracking</span>
+          </button>
+          <button class="nav-item" data-view="camouflage" title="Camouflage Analysis">
+            <i data-lucide="eye"></i>
+            <span class="nav-label">Camouflage Analysis</span>
+          </button>
+        </div>
+
+        <!-- GROUP 3: SYSTEM MANAGEMENT -->
+        <div class="nav-group">
+          <div class="nav-section-label">System Management</div>
+          <button class="nav-item" data-view="devices" title="Device Manager">
+            <i data-lucide="usb"></i>
+            <span class="nav-label">Device Manager</span>
+          </button>
+          <button class="nav-item" data-view="ai_compute" title="AI &amp; Compute">
+            <i data-lucide="cpu"></i>
+            <span class="nav-label">AI &amp; Compute</span>
+          </button>
+          <button class="nav-item" data-view="diagnostics" title="System Diagnostics">
+            <i data-lucide="heart-pulse"></i>
+            <span class="nav-label">System Diagnostics</span>
+          </button>
+          <button class="nav-item" data-view="settings" title="System Settings">
+            <i data-lucide="sliders-horizontal"></i>
+            <span class="nav-label">System Settings</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="mode-indicator">
+          <span class="dot dot-success" id="sidebarModeDot"></span>
+          <span class="sidebar-footer-text" id="sidebarModeLabel">REAL HARDWARE MODE</span>
+        </div>
+        <div class="sidebar-version mono sidebar-footer-text">COCKPIT GCS v2.0</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Workspace -->
+    <div class="main-workspace">
+      <!-- Persistent Top Status Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="sidebarToggleBtn" title="Toggle Navigation Sidebar">
+            <i data-lucide="panel-left"></i>
+          </button>
+          <div class="page-title-wrap">
+            <h1 class="page-title" id="activePageTitle">Operational Overview</h1>
+            <span class="page-subtitle mono" id="activePageSubtitle">FLIGHT OPERATIONS</span>
+          </div>
+        </div>
+
+        <!-- 6 Independent Real-Time Hardware & Software Indicators -->
+        <div class="topbar-pills">
+          <button class="status-pill" data-nav="diagnostics" title="Backend &amp; WebSocket Health">
+            <span class="dot dot-muted" id="dotSys"></span>
+            <span>SYS</span>
+            <span class="pill-val mono" id="topSysStatus">CHECKING</span>
+          </button>
+          <button class="status-pill" data-nav="devices" title="Device 01: Main ESP32 USB Serial">
+            <span class="dot dot-critical" id="dotEsp32"></span>
+            <span>MAIN ESP32</span>
+            <span class="pill-val mono" id="topEsp32Status">DISCONNECTED</span>
+          </button>
+          <button class="status-pill" data-nav="telemetry" title="MPU6050 IMU Sensor State">
+            <span class="dot dot-muted" id="dotMpu"></span>
+            <span>MPU6050</span>
+            <span class="pill-val mono" id="topMpuStatus">WAITING</span>
+          </button>
+          <button class="status-pill" data-nav="devices" title="Device 02: ESP32-CAM USB Serial Diagnostics">
+            <span class="dot dot-muted" id="dotCamUsb"></span>
+            <span>CAM USB</span>
+            <span class="pill-val mono" id="topCamUsbStatus">DISCONNECTED</span>
+          </button>
+          <button class="status-pill" data-nav="camera" title="Device 02: ESP32-CAM Wi-Fi MJPEG Stream">
+            <span class="dot dot-muted" id="dotCamera"></span>
+            <span>CAMERA</span>
+            <span class="pill-val mono" id="topCamStatus">STOPPED</span>
+          </button>
+          <button class="status-pill" data-nav="ai_compute" title="YOLOv8 &amp; Tracking Engine State">
+            <span class="dot dot-muted" id="dotAi"></span>
+            <span>AI ENGINE</span>
+            <span class="pill-val mono" id="topAiStatus">IDLE</span>
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="clock-box mono" id="topClock">--:--:--</span>
+          <button class="icon-btn" id="notifBellBtn" title="Alerts &amp; Event Notifications">
+            <i data-lucide="bell"></i>
+            <span class="notif-count-badge hidden" id="notifCountBadge">0</span>
+          </button>
+          <button class="icon-btn" data-nav="devices" title="Open Device Manager">
+            <i data-lucide="cable"></i>
+          </button>
+          <button class="icon-btn" data-nav="settings" title="Open System Settings">
+            <i data-lucide="settings"></i>
+          </button>
+
+          <!-- Notification Popover -->
+          <div class="notif-popover hidden" id="notifPopover">
+            <div class="notif-header">
+              <span>SYSTEM ALERTS &amp; WARNINGS</span>
+              <button class="btn btn-sm" id="btnNotifClear">Clear</button>
+            </div>
+            <div class="notif-list" id="notifList">
+              <div class="text-muted" style="font-size:11px;padding:8px;">No recent alerts.</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Explicit Simulated Telemetry Banner (hidden in Real Hardware Mode) -->
+      <div class="demo-banner hidden" id="demoBanner">
+        <span>SIMULATED TELEMETRY DEMO ACTIVE — SYNTHETIC FLIGHT DATA IS DISPLAYED INSTEAD OF LIVE ESP32 HARDWARE</span>
+        <button class="btn btn-sm btn-warning" id="btnDisableDemoBanner">Return to Real Hardware</button>
+      </div>
+
+      <!-- Active View Container -->
+      <main class="view-container">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="cockpitConfirmModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="confirmModalTitle">Confirm Action</span>
+        <button class="btn btn-sm" id="confirmModalClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" style="font-size:13px;color:var(--text-primary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="confirmModalCancel">Cancel</button>
+        <button class="btn btn-danger" id="confirmModalOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Details / Inspector Modal (used for Mission Details & Diagnostics JSON) -->
+  <div class="modal-backdrop hidden" id="cockpitDetailModal">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <span id="detailModalTitle">Inspection Details</span>
+        <button class="btn btn-sm" id="detailModalClose">&times;</button>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+      <div class="modal-footer">
+        <button class="btn" id="detailModalDone">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Snapshot Lightbox Modal -->
+  <div class="modal-backdrop hidden" id="cockpitLightbox">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <span id="lightboxTitle" class="mono">Snapshot Preview</span>
+        <button class="btn btn-sm" id="lightboxClose">&times;</button>
+      </div>
+      <div class="modal-body" style="align-items:center;">
+        <img id="lightboxImg" src="" alt="Snapshot preview" style="max-width:100%;max-height:65vh;border-radius:4px;border:1px solid var(--border);" />
+      </div>
+      <div class="modal-footer">
+        <a id="lightboxDownload" class="btn btn-primary" href="#" download>Download Image</a>
+        <button class="btn" id="lightboxDone">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="{{ url_for('static', filename='js/telemetry.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/detection.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/tracking.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/camouflage.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/missions_diagnostics.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

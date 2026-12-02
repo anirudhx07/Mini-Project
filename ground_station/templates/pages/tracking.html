@@ -1,0 +1,58 @@
+<!-- PAGE 6: OBJECT TRACKING -->
+<section class="view-section" id="view-tracking">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <button class="btn btn-sm btn-primary" id="btnTrkStart">Start Tracking</button>
+      <button class="btn btn-sm btn-danger" id="btnTrkStop">Stop Tracking</button>
+      <button class="btn btn-sm" id="btnTrkAutoLock">Auto-Lock Top Target</button>
+      <button class="btn btn-sm" id="btnTrkReset">Reset Target</button>
+      <button class="btn btn-sm" id="btnTrkCapture">Save Tracked Frame</button>
+    </div>
+    <div class="toolbar-group">
+      <span class="badge badge-muted mono" id="trkStatusBadge">IDLE</span>
+      <span class="badge badge-info mono" id="trkFpsBadge">0.0 FPS</span>
+      <span class="badge badge-info mono" id="trkInfBadge">-- ms</span>
+    </div>
+  </div>
+
+  <div class="notice notice-warning hidden" id="trkUnavailableMsg"></div>
+
+  <div class="grid-split-right">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="crosshair"></i> Real-Time Tracked Feed</span>
+        <span class="mono text-accent" style="font-size:11px;" id="trkLockedHeader">NO LOCK</span>
+      </div>
+      <div class="video-frame-box" style="min-height:380px;">
+        <img id="trkFeedImg" class="hidden" alt="Object Tracking Stream" />
+        <div class="video-placeholder" id="trkFeedPlaceholder">Object Tracking Stopped — Click Start Tracking when camera &amp; model are ready</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title"><i data-lucide="target"></i> Locked Target Telemetry</span></div>
+        <div class="status-grid">
+          <div class="kv-row"><span>Track ID</span><strong class="mono" id="trkLockedId">--</strong></div>
+          <div class="kv-row"><span>Object Class</span><strong class="mono" id="trkLockedClass">--</strong></div>
+          <div class="kv-row"><span>Confidence</span><strong class="mono" id="trkLockedConf">--</strong></div>
+          <div class="kv-row"><span>Bounding Box</span><strong class="mono" id="trkLockedBbox">--</strong></div>
+          <div class="kv-row"><span>Center Coordinates</span><strong class="mono" id="trkLockedCenter">--</strong></div>
+          <div class="kv-row"><span>Track State</span><strong class="mono" id="trkLockedState">--</strong></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title"><i data-lucide="mouse-pointer-click"></i> Active Track Candidates (Click to Lock)</span></div>
+        <div class="target-list" id="trkTargetList">
+          <div class="text-muted" style="font-size:12px;">No active tracks.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title"><i data-lucide="bell"></i> Tracking Events</span></div>
+        <div class="event-feed" id="trkEventList" style="max-height:110px;"></div>
+      </div>
+    </div>
+  </div>
+</section>

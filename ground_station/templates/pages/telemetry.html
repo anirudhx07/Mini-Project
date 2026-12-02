@@ -1,0 +1,79 @@
+<!-- PAGE 2: FLIGHT TELEMETRY (MPU6050) -->
+<section class="view-section" id="view-telemetry">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="badge badge-muted mono" id="telMpuBadge">WAITING_FOR_DATA</span>
+      <span class="badge badge-info mono" id="telSourceBadge">SOURCE: --</span>
+      <span class="mono text-muted" style="font-size:11.5px;">Rate: <strong id="telRateVal">0.0</strong> Hz</span>
+      <span class="mono text-muted" style="font-size:11.5px;">Pkts: <strong id="telCountVal">0</strong></span>
+      <span class="mono text-muted" style="font-size:11.5px;">Bad: <strong id="telBadCountVal">0</strong></span>
+      <span class="mono text-muted" style="font-size:11.5px;">Last: <strong id="telLastTimeVal">--</strong></span>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-sm" id="btnTelPause">Pause Graphs</button>
+      <button class="btn btn-sm" id="btnTelClear">Clear Graphs</button>
+      <button class="btn btn-sm" id="btnTelExport">Export CSV</button>
+      <button class="btn btn-sm btn-primary" id="btnCalibrateZero">Zero Calibration</button>
+      <button class="btn btn-sm" id="btnCalibrateReset">Reset Offset</button>
+      <button class="btn btn-sm btn-warning" id="btnDemoToggle"><span id="btnDemoLabel">Enable Demo Mode</span></button>
+    </div>
+  </div>
+
+  <!-- Numerical IMU Readouts & Peak/Delta Table -->
+  <div class="grid-4">
+    <div class="metric-card"><span class="metric-label">ACCEL X</span><span class="metric-value mono" id="telAx">--</span></div>
+    <div class="metric-card"><span class="metric-label">ACCEL Y</span><span class="metric-value mono" id="telAy">--</span></div>
+    <div class="metric-card"><span class="metric-label">ACCEL Z</span><span class="metric-value mono" id="telAz">--</span></div>
+    <div class="metric-card"><span class="metric-label">G-LOAD</span><span class="metric-value mono" id="telGLoad">-- g</span></div>
+    <div class="metric-card"><span class="metric-label">GYRO X</span><span class="metric-value mono" id="telGx">--</span></div>
+    <div class="metric-card"><span class="metric-label">GYRO Y</span><span class="metric-value mono" id="telGy">--</span></div>
+    <div class="metric-card"><span class="metric-label">GYRO Z (YAW)</span><span class="metric-value mono" id="telGz">--</span></div>
+    <div class="metric-card"><span class="metric-label">PITCH / ROLL</span><span class="metric-value mono" id="telPitchRoll">-- / --</span></div>
+  </div>
+
+  <div class="notice notice-warning hidden" id="telErrorNotice"></div>
+
+  <!-- 3 Real-Time Telemetry Graphs -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="activity"></i> Accelerometer X / Y / Z (m/s&sup2;)</span></div>
+      <div class="chart-box tall"><canvas id="chartAccel"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="rotate-cw"></i> Gyroscope X / Y / Z (&deg;/s)</span></div>
+      <div class="chart-box tall"><canvas id="chartGyro"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2-wide">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="compass"></i> Computed Pitch &amp; Roll (&deg;)</span></div>
+      <div class="chart-box tall"><canvas id="chartOrientation"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="table"></i> Channel Statistics &amp; Sensor Scope</span></div>
+      <div class="table-wrap" style="max-height:220px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Channel</th>
+              <th>Current</th>
+              <th>Min</th>
+              <th>Max</th>
+            </tr>
+          </thead>
+          <tbody id="telStatsBody" class="mono">
+            <tr><td>Pitch (&deg;)</td><td id="statPitchCur">--</td><td id="statPitchMin">--</td><td id="statPitchMax">--</td></tr>
+            <tr><td>Roll (&deg;)</td><td id="statRollCur">--</td><td id="statRollMin">--</td><td id="statRollMax">--</td></tr>
+            <tr><td>Total Accel (m/s&sup2;)</td><td id="statAccCur">--</td><td id="statAccMin">--</td><td id="statAccMax">--</td></tr>
+            <tr><td>Yaw Rate GZ (&deg;/s)</td><td id="statGzCur">--</td><td id="statGzMin">--</td><td id="statGzMax">--</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="guide-box">
+        MPU6050 provides 3-axis acceleration &amp; 3-axis angular rate (6-DOF). Absolute compass heading and barometric altitude are not present on this hardware module.
+      </div>
+    </div>
+  </div>
+</section>

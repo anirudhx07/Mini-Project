@@ -1,0 +1,84 @@
+<!-- PAGE 3: FLIGHT INSTRUMENTS (PRIMARY FLIGHT DISPLAY) -->
+<section class="view-section" id="view-instruments">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="panel-title"><i data-lucide="compass"></i> Primary Flight Display (MPU6050 Attitude Reference)</span>
+      <span class="badge badge-muted mono" id="pfdStatusBadge">WAITING_FOR_DATA</span>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-sm btn-primary" id="btnPfdZeroCal">Calibrate Horizon Zero</button>
+      <button class="btn btn-sm" id="btnPfdResetCal">Reset Offsets</button>
+    </div>
+  </div>
+
+  <div class="grid-2-wide">
+    <!-- Left: Large Avionics Artificial Horizon -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="navigation"></i> Artificial Horizon &amp; Bank Indicator</span>
+        <span class="mono text-muted" style="font-size:11px;" id="pfdCalOffsets">Offsets: P 0.00&deg; / R 0.00&deg;</span>
+      </div>
+      <div class="pfd-stage">
+        <div class="pfd-bezel">
+          <div class="pfd-world" id="pfdWorld">
+            <div class="pfd-sky"></div>
+            <div class="pfd-ground"></div>
+            <div class="pfd-horizon-line"></div>
+            <div class="pfd-ladder">
+              <div class="pfd-rung" style="top:-90px;"><span>+30</span><div class="pfd-rung-bar" style="width:68px;"></div><span>+30</span></div>
+              <div class="pfd-rung" style="top:-60px;"><span>+20</span><div class="pfd-rung-bar" style="width:52px;"></div><span>+20</span></div>
+              <div class="pfd-rung" style="top:-30px;"><span>+10</span><div class="pfd-rung-bar" style="width:36px;"></div><span>+10</span></div>
+              <div class="pfd-rung" style="top:30px;"><span>-10</span><div class="pfd-rung-bar" style="width:36px;"></div><span>-10</span></div>
+              <div class="pfd-rung" style="top:60px;"><span>-20</span><div class="pfd-rung-bar" style="width:52px;"></div><span>-20</span></div>
+              <div class="pfd-rung" style="top:90px;"><span>-30</span><div class="pfd-rung-bar" style="width:68px;"></div><span>-30</span></div>
+            </div>
+          </div>
+
+          <div class="pfd-bank-pointer mono" id="pfdBankBadge">BANK 0.0&deg;</div>
+
+          <!-- Center Aircraft Fixed Reticle -->
+          <svg class="pfd-aircraft-symbol" viewBox="0 0 96 20">
+            <path d="M 8 10 L 34 10 L 38 15 M 88 10 L 62 10 L 58 15 M 46 10 L 50 10" stroke="#FFB547" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <circle cx="48" cy="10" r="2.2" fill="#FFB547"/>
+          </svg>
+
+          <div class="pfd-readout-pill pfd-readout-left mono" id="pfdPitchPill">PITCH --&deg;</div>
+          <div class="pfd-readout-pill pfd-readout-right mono" id="pfdRollPill">ROLL --&deg;</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Flight Readout Cards + Sensor Reality Table -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="gauge"></i> Inertial Instrument Readouts</span></div>
+      <div class="grid-2" style="gap:8px;">
+        <div class="metric-card"><span class="metric-label">PITCH</span><span class="metric-value mono" id="instPitch">--&deg;</span></div>
+        <div class="metric-card"><span class="metric-label">ROLL (BANK)</span><span class="metric-value mono" id="instRoll">--&deg;</span></div>
+        <div class="metric-card"><span class="metric-label">YAW RATE (GZ)</span><span class="metric-value mono" id="instYawRate">-- &deg;/s</span></div>
+        <div class="metric-card"><span class="metric-label">G-LOAD</span><span class="metric-value mono" id="instGLoad">-- g</span></div>
+        <div class="metric-card"><span class="metric-label">ROLL RATE (GX)</span><span class="metric-value mono" id="instGx">-- &deg;/s</span></div>
+        <div class="metric-card"><span class="metric-label">PITCH RATE (GY)</span><span class="metric-value mono" id="instGy">-- &deg;/s</span></div>
+      </div>
+
+      <div class="sub-label" style="margin-top:6px;">Additional Flight Channels (Hardware Scope)</div>
+      <div class="status-grid">
+        <div class="kv-row">
+          <span>Barometric Altitude</span>
+          <strong class="badge badge-muted mono">UNAVAILABLE (No Barometer)</strong>
+        </div>
+        <div class="kv-row">
+          <span>Magnetic Heading</span>
+          <strong class="badge badge-muted mono">UNAVAILABLE (No Magnetometer)</strong>
+        </div>
+        <div class="kv-row">
+          <span>Vertical Speed (VSI)</span>
+          <strong class="badge badge-muted mono">UNAVAILABLE (No Baro/GPS)</strong>
+        </div>
+        <div class="kv-row">
+          <span>Telemetry Update Rate</span>
+          <strong class="mono" id="instRateHz">0.0 Hz</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

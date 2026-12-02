@@ -2,19 +2,24 @@
 
 import re
 import threading
-import time
 from typing import Any, Dict, Optional, Tuple
 
 import serial
 
-from backend.telemetry.serial_receiver import ALLOWED_BAUDRATES, list_serial_ports
+from backend.telemetry.serial_receiver import (
+    ALLOWED_BAUDRATES,
+    list_serial_ports,
+    release_com_port,
+    reserve_com_port,
+)
 
 
 class CamSerialMonitor:
     """Optional USB serial connection for ESP32-CAM diagnostics & IP discovery."""
 
-    def __init__(self, default_baudrate: int = 115200, event_logger=None):
+    def __init__(self, default_baudrate: int = 115200, event_logger=None, socketio=None):
         self._event_logger = event_logger
+        self._socketio = socketio
         self._lock = threading.Lock()
         self._serial: Optional[serial.Serial] = None
         self._port: str = ""
@@ -25,6 +30,16 @@ class CamSerialMonitor:
         self._last_line: str = ""
         self._detected_ip: str = ""
         self._thread: Optional[threading.Thread] = None
+
+    def set_socketio(self, socketio):
+        self._socketio = socketio
+
+    def _emit_status(self):
+        if self._socketio is not None:
+            try:
+                self._socketio.emit("cam_serial_update", self.get_status())
+            except Exception:
+                pass
 
     def connect(self, port: str, baudrate: int = 115200) -> Tuple[bool, str]:
         port_clean = (port or "").strip()
@@ -44,10 +59,18 @@ class CamSerialMonitor:
             msg = f"COM port '{port_clean}' is not available"
             with self._lock:
                 self._last_error = msg
+            self._emit_status()
             return False, msg
 
         if self._running or self._connected:
             self.disconnect()
+
+        res_ok, res_msg = reserve_com_port(port_clean, "ESP32-CAM")
+        if not res_ok:
+            with self._lock:
+                self._last_error = res_msg
+            self._emit_status()
+            return False, res_msg
 
         try:
             ser = serial.Serial()
@@ -58,6 +81,7 @@ class CamSerialMonitor:
             ser.rts = False
             ser.open()
         except serial.SerialException as exc:
+            release_com_port(port_clean, "ESP32-CAM")
             err_str = str(exc)
             if "PermissionError" in err_str or "Access is denied" in err_str:
                 msg = f"Access denied on {port_clean}. Close Arduino Serial Monitor or other tools using {port_clean}."
@@ -67,13 +91,16 @@ class CamSerialMonitor:
                 self._connected = False
                 self._last_error = msg
             if self._event_logger:
-                self._event_logger.log("CAMERA", msg, level="ERROR")
+                self._event_logger.log("CAM_USB", msg, level="ERROR")
+            self._emit_status()
             return False, msg
         except Exception as exc:
+            release_com_port(port_clean, "ESP32-CAM")
             msg = f"Unexpected serial error on {port_clean}: {exc}"
             with self._lock:
                 self._connected = False
                 self._last_error = msg
+            self._emit_status()
             return False, msg
 
         with self._lock:
@@ -88,7 +115,8 @@ class CamSerialMonitor:
 
         msg = f"ESP32-CAM USB serial connected on {port_clean} @ {baud_int}"
         if self._event_logger:
-            self._event_logger.log("CAMERA", msg, level="INFO")
+            self._event_logger.log("CAM_USB", msg, level="INFO")
+        self._emit_status()
         return True, msg
 
     def disconnect(self):
@@ -108,11 +136,15 @@ class CamSerialMonitor:
                     ser.close()
             except Exception:
                 pass
+        if prev_port:
+            release_com_port(prev_port, "ESP32-CAM")
         if t_read and t_read.is_alive() and threading.current_thread() != t_read:
             t_read.join(timeout=1.5)
 
-        if was_open and self._event_logger and prev_port:
-            self._event_logger.log("CAMERA", f"ESP32-CAM USB serial disconnected ({prev_port})", level="INFO")
+        if was_open:
+            if self._event_logger and prev_port:
+                self._event_logger.log("CAM_USB", f"ESP32-CAM USB serial disconnected ({prev_port})", level="INFO")
+            self._emit_status()
 
     def _read_loop(self):
         rx_buf = bytearray()
@@ -138,8 +170,10 @@ class CamSerialMonitor:
                         except Exception:
                             pass
                         self._serial = None
+                release_com_port(port_name, "ESP32-CAM")
                 if self._event_logger:
-                    self._event_logger.log("CAMERA", msg, level="WARNING")
+                    self._event_logger.log("CAM_USB", msg, level="WARNING")
+                self._emit_status()
                 break
             except Exception:
                 continue

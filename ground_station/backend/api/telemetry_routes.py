@@ -1,6 +1,8 @@
 """Telemetry REST API Routes."""
 
-from flask import Blueprint, current_app, jsonify, request
+import csv
+import io
+from flask import Blueprint, Response, current_app, jsonify, request
 from backend.telemetry.serial_receiver import list_serial_ports
 
 
@@ -155,3 +157,36 @@ def toggle_demo_mode():
     else:
         sim.stop()
     return jsonify({"ok": True, "demo_mode": tm.is_demo_mode()})
+
+
+@telemetry_bp.get("/api/telemetry/export")
+def export_telemetry_csv():
+    tm = current_app.extensions["telemetry_manager"]
+    try:
+        limit = int(request.args.get("limit", 300))
+    except ValueError:
+        return jsonify({"ok": False, "error": "Invalid limit parameter"}), 400
+    rows = tm.get_history(limit=limit)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["timestamp", "ax", "ay", "az", "gx", "gy", "gz", "pitch", "roll", "raw_pitch", "raw_roll", "is_demo"])
+    for r in rows:
+        writer.writerow([
+            r.get("timestamp", ""),
+            r.get("ax", ""),
+            r.get("ay", ""),
+            r.get("az", ""),
+            r.get("gx", ""),
+            r.get("gy", ""),
+            r.get("gz", ""),
+            r.get("pitch", ""),
+            r.get("roll", ""),
+            r.get("raw_pitch", ""),
+            r.get("raw_roll", ""),
+            r.get("is_demo", False),
+        ])
+    return Response(
+        out.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=cockpit_telemetry_history.csv"},
+    )

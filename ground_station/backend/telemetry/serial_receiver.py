@@ -12,6 +12,35 @@ from .telemetry_manager import TelemetryManager
 CP210X_VID = 0x10C4  # 4292
 CP210X_PIDS = {0xEA60, 0xEA70, 0xEA71}
 ALLOWED_BAUDRATES = (9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
+
+# Shared COM-port reservation registry to guarantee two serial readers never open the same COM port
+_PORT_REGISTRY_LOCK = threading.Lock()
+_ACTIVE_COM_PORTS: Dict[str, str] = {}
+
+
+def reserve_com_port(port: str, owner: str) -> Tuple[bool, str]:
+    """Reserve a COM port exclusively for an owner ('Main ESP32' or 'ESP32-CAM')."""
+    key = (port or "").strip().upper()
+    with _PORT_REGISTRY_LOCK:
+        existing = _ACTIVE_COM_PORTS.get(key)
+        if existing and existing != owner:
+            return False, f"{port} is currently open by {existing}. Disconnect it first."
+        _ACTIVE_COM_PORTS[key] = owner
+        return True, ""
+
+
+def release_com_port(port: str, owner: str):
+    """Release an exclusive COM port reservation."""
+    key = (port or "").strip().upper()
+    with _PORT_REGISTRY_LOCK:
+        if _ACTIVE_COM_PORTS.get(key) == owner:
+            del _ACTIVE_COM_PORTS[key]
+
+
+def get_reserved_ports() -> Dict[str, str]:
+    """Return mapping of active COM ports to their owning device manager."""
+    with _PORT_REGISTRY_LOCK:
+        return dict(_ACTIVE_COM_PORTS)
 BOOTLOADER_PREFIXES = (
     "ets ",
     "ts ",
@@ -107,6 +136,12 @@ class SerialTelemetryReceiver:
         if self.is_running() or self.is_connected():
             self.disconnect()
 
+        res_ok, res_msg = reserve_com_port(port_clean, "Main ESP32")
+        if not res_ok:
+            with self._lock:
+                self._last_error = res_msg
+            return False, res_msg
+
         try:
             ser = serial.Serial()
             ser.port = port_clean
@@ -123,6 +158,7 @@ class SerialTelemetryReceiver:
             except Exception:
                 pass
         except serial.SerialException as exc:
+            release_com_port(port_clean, "Main ESP32")
             err_str = str(exc)
             if "PermissionError" in err_str or "Access is denied" in err_str:
                 msg = f"Access denied on {port_clean}. Close Arduino Serial Monitor or other apps using {port_clean}."
@@ -135,6 +171,7 @@ class SerialTelemetryReceiver:
                 self._event_logger.log("ESP32", msg, level="ERROR")
             return False, msg
         except Exception as exc:
+            release_com_port(port_clean, "Main ESP32")
             msg = f"Unexpected error opening {port_clean}: {exc}"
             with self._lock:
                 self._connected = False
@@ -178,6 +215,8 @@ class SerialTelemetryReceiver:
                     ser.close()
             except Exception:
                 pass
+        if prev_port:
+            release_com_port(prev_port, "Main ESP32")
 
         if t_read and t_read.is_alive() and threading.current_thread() != t_read:
             t_read.join(timeout=1.5)
@@ -215,6 +254,7 @@ class SerialTelemetryReceiver:
                         except Exception:
                             pass
                         self._serial = None
+                release_com_port(port_name, "Main ESP32")
                 self.telemetry_manager.mark_disconnected(msg)
                 if self._event_logger:
                     self._event_logger.log("ESP32", msg, level="ERROR")

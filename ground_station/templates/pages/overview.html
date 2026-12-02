@@ -1,0 +1,140 @@
+<!-- PAGE 1: OPERATIONAL OVERVIEW -->
+<section class="view-section active" id="view-overview">
+  <!-- Row 1: Quick Status Summary Cards -->
+  <div class="grid-4">
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span>Main ESP32 Link</span>
+        <span class="badge badge-muted mono" id="ovEspLinkState">DISCONNECTED</span>
+      </div>
+      <div class="kpi-main mono" id="ovEspPortLabel">PORT --</div>
+      <div class="kpi-sub mono" id="ovEspModeLabel">USB_SERIAL @ 115200</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span>MPU6050 Sensor</span>
+        <span class="badge badge-muted mono" id="ovMpuBadge">WAITING</span>
+      </div>
+      <div class="kpi-main mono" id="ovRateHz">0.0 Hz</div>
+      <div class="kpi-sub mono" id="ovPacketCounter">Packets: 0 | Bad: 0</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span>ESP32-CAM Stream</span>
+        <span class="badge badge-muted mono" id="ovCamStatus">STOPPED</span>
+      </div>
+      <div class="kpi-main mono" id="ovCamFps">0.0 FPS</div>
+      <div class="kpi-sub mono" id="ovCamSub">CAM USB: <span id="ovCamUsb">DISCONNECTED</span></div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span>AI Vision Engine</span>
+        <span class="badge badge-muted mono" id="ovAiBadge">IDLE</span>
+      </div>
+      <div class="kpi-main mono" id="ovAiDevice">--</div>
+      <div class="kpi-sub mono" id="ovAiInf">Inference: -- ms | Targets: <span id="ovAiCount">0</span></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Live Attitude Indicator + Live Camera Preview + Live IMU Readouts -->
+  <div class="grid-3">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="compass"></i> Attitude Indicator</span>
+        <button class="btn btn-sm" id="btnOvCalibrateZero">Zero Level</button>
+      </div>
+      <div class="orientation-body">
+        <div class="horizon-widget">
+          <div class="horizon-disc" id="ovHorizonDisc">
+            <div class="horizon-sky"></div>
+            <div class="horizon-ground"></div>
+            <div class="horizon-line"></div>
+          </div>
+          <div class="horizon-reticle"></div>
+        </div>
+        <div class="orient-metrics">
+          <div class="metric-card">
+            <span class="metric-label">PITCH</span>
+            <span class="metric-value mono" id="ovPitch">--&deg;</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">ROLL</span>
+            <span class="metric-value mono" id="ovRoll">--&deg;</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">YAW RATE</span>
+            <span class="metric-value mono" id="ovGz">-- &deg;/s</span>
+          </div>
+        </div>
+      </div>
+      <div class="kv-row">
+        <span>Last Packet</span>
+        <strong class="mono" id="ovLastPacket">--</strong>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="video"></i> Live Camera Preview</span>
+        <div class="toolbar-group">
+          <button class="btn btn-sm btn-primary" id="btnOvCamStart">Start</button>
+          <button class="btn btn-sm btn-danger" id="btnOvCamStop">Stop</button>
+          <button class="btn btn-sm" id="btnOvCamSnap">Snap</button>
+        </div>
+      </div>
+      <div class="video-frame-box compact">
+        <img id="ovCameraImg" class="hidden" alt="ESP32-CAM Preview" />
+        <div class="video-placeholder" id="ovCameraPlaceholder">Camera Stopped — Use Start or open Camera Feed</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="cpu"></i> MPU6050 Raw Channels</span>
+        <button class="btn btn-sm" data-nav="telemetry">Full Telemetry</button>
+      </div>
+      <div class="imu-dual">
+        <div>
+          <div class="sub-label">Accelerometer (m/s&sup2;)</div>
+          <div class="kv-row"><span>AX</span><strong class="mono" id="ovAx">--</strong></div>
+          <div class="kv-row"><span>AY</span><strong class="mono" id="ovAy">--</strong></div>
+          <div class="kv-row"><span>AZ</span><strong class="mono" id="ovAz">--</strong></div>
+        </div>
+        <div>
+          <div class="sub-label">Gyroscope (&deg;/s)</div>
+          <div class="kv-row"><span>GX</span><strong class="mono" id="ovGx">--</strong></div>
+          <div class="kv-row"><span>GY</span><strong class="mono" id="ovGy">--</strong></div>
+          <div class="kv-row"><span>GZ</span><strong class="mono" id="ovGzCol">--</strong></div>
+        </div>
+      </div>
+      <div class="kv-row">
+        <span>Active Mission</span>
+        <strong class="mono text-accent" id="ovActiveMission">--</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 3: Quick Pitch/Roll Graph + Recent Mission Event Log Feed -->
+  <div class="grid-2-wide">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="trending-up"></i> Live Attitude History (Pitch &amp; Roll)</span>
+        <span class="text-muted mono" style="font-size:11px;">Real-time bounded window</span>
+      </div>
+      <div class="chart-box">
+        <canvas id="ovChartAttitude"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="list"></i> Recent Event Feed</span>
+        <button class="btn btn-sm" data-nav="logs">All Logs</button>
+      </div>
+      <div class="event-feed" id="ovEventList"></div>
+    </div>
+  </div>
+</section>
