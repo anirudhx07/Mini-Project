@@ -1,0 +1,74 @@
+<!-- PAGE 11: SYSTEM DIAGNOSTICS -->
+<section class="view-section" id="view-diagnostics">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="panel-title"><i data-lucide="heart-pulse"></i> Full Ground Control Station Diagnostics</span>
+      <span class="badge badge-success mono" id="diagOverallBadge">NOMINAL</span>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-sm btn-primary" id="btnRefreshDiag">Run Diagnostics Refresh</button>
+      <button class="btn btn-sm" id="btnInspectDiagJson">Inspect Raw JSON</button>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <!-- Hardware Health -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="cpu"></i> Hardware Link Matrix</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>Main ESP32 Serial</span><strong class="mono" id="diagEsp32">--</strong></div>
+        <div class="kv-row"><span>MPU6050 IMU</span><strong class="mono" id="diagMpu">--</strong></div>
+        <div class="kv-row"><span>UDP Listener (4210)</span><strong class="mono" id="diagUdp">--</strong></div>
+        <div class="kv-row"><span>ESP32-CAM USB</span><strong class="mono" id="diagCamUsb">--</strong></div>
+        <div class="kv-row"><span>ESP32-CAM Wi-Fi</span><strong class="mono" id="diagCamWifi">--</strong></div>
+        <div class="kv-row"><span>Active COM Locks</span><strong class="mono" id="diagComLocks">None</strong></div>
+      </div>
+    </div>
+
+    <!-- Software & Backend Health -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="server"></i> Software &amp; Vision Stack</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>Flask &amp; WebSocket</span><strong class="mono text-success" id="diagWs">ACTIVE</strong></div>
+        <div class="kv-row"><span>Python Runtime</span><strong class="mono" id="diagPython">--</strong></div>
+        <div class="kv-row"><span>SQLite Database</span><strong class="mono" id="diagDb">--</strong></div>
+        <div class="kv-row"><span>Active Mission ID</span><strong class="mono" id="diagMission">--</strong></div>
+        <div class="kv-row"><span>Detection Engine</span><strong class="mono" id="diagDet">--</strong></div>
+        <div class="kv-row"><span>Tracking Engine</span><strong class="mono" id="diagTrk">--</strong></div>
+      </div>
+    </div>
+
+    <!-- System Resources & Storage -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="hard-drive"></i> Host Compute &amp; Storage</span></div>
+      <div class="status-grid">
+        <div class="kv-row"><span>CPU Usage</span><strong class="mono" id="diagCpuPct">-- %</strong></div>
+        <div class="progress-track"><div class="progress-fill" id="diagCpuBar" style="width:0%;"></div></div>
+        <div class="kv-row"><span>Memory Usage</span><strong class="mono" id="diagRamPct">--</strong></div>
+        <div class="progress-track"><div class="progress-fill" id="diagRamBar" style="width:0%;"></div></div>
+        <div class="kv-row"><span>Disk Usage</span><strong class="mono" id="diagDiskPct">--</strong></div>
+        <div class="progress-track"><div class="progress-fill" id="diagDiskBar" style="width:0%;"></div></div>
+        <div class="kv-row"><span>Snapshots Stored</span><strong class="mono" id="diagCaptures">--</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Detected Issues & Recent Errors -->
+  <div class="panel">
+    <div class="panel-header"><span class="panel-title"><i data-lucide="alert-triangle"></i> Active Subsystem Advisories &amp; Issues</span></div>
+    <div class="table-wrap" style="max-height:220px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Subsystem</th>
+            <th>Severity</th>
+            <th>Diagnostic Detail</th>
+          </tr>
+        </thead>
+        <tbody id="diagIssuesBody">
+          <tr><td colspan="3" class="text-muted">Running diagnostics...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

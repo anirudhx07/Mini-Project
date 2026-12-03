@@ -1,0 +1,54 @@
+<!-- PAGE 7: CAMOUFLAGE ANALYSIS -->
+<section class="view-section" id="view-camouflage">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <button class="btn btn-sm btn-primary" id="btnCamoAnalyze">Analyze Current Frame</button>
+
+      <div class="av-knob-wrap" data-knob-id="camoSens" data-min="0.1" data-max="0.95" data-step="0.05" data-value="0.60" title="Camouflage Sensitivity Threshold (Drag or Scroll)">
+        <div class="av-knob-dial" role="slider" tabindex="0" aria-label="Sensitivity"><div class="av-knob-cap"></div></div>
+        <div class="av-knob-meta"><span class="av-knob-title">Sensitivity</span><span class="av-knob-val">0.60</span></div>
+        <input type="hidden" id="camoSensSlider" value="0.60" />
+      </div>
+
+      <label class="av-toggle" title="Persist analyzed snapshot to captures/ directory">
+        <input type="checkbox" id="camoSaveChk" checked />
+        <span class="av-toggle-housing"><span class="av-toggle-bat"></span></span>
+        <span class="av-toggle-led"></span>
+        <span class="av-toggle-label">Save Snapshot</span>
+      </label>
+    </div>
+    <div class="toolbar-group">
+      <span class="badge badge-warning mono" id="camoTypeBadge">BASELINE_VISUAL_ANALYSIS</span>
+      <span class="badge badge-muted mono" id="camoModelBadge">MODEL_NOT_CONFIGURED</span>
+    </div>
+  </div>
+
+  <div class="notice notice-info" id="camoMethodNote">
+    Baseline visual texture &amp; chromatic-anomaly segmentation runs against the current camera frame when analyzed. Trained camouflage neural model is not configured (baseline mode active).
+  </div>
+
+  <div class="grid-4">
+    <div class="metric-card"><span class="metric-label">SUSPICIOUS REGIONS</span><span class="metric-value mono" id="camoRegions">--</span></div>
+    <div class="metric-card"><span class="metric-label">LARGEST REGION AREA</span><span class="metric-value mono" id="camoLargestArea">-- px&sup2;</span></div>
+    <div class="metric-card"><span class="metric-label">PROCESSING LATENCY</span><span class="metric-value mono" id="camoProcMs">-- ms</span></div>
+    <div class="metric-card"><span class="metric-label">SAVED ARTIFACT</span><span class="metric-value mono" id="camoSavedFile" style="font-size:12px;">--</span></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="image"></i> Original Frame</span></div>
+      <div class="video-frame-box" style="min-height:330px;">
+        <img id="camoOrigImg" class="hidden" alt="Original Frame" />
+        <div class="video-placeholder" id="camoOrigPlaceholder">RUN "ANALYZE CURRENT FRAME" WITH AN ACTIVE CAMERA</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="eye"></i> Camouflage Heatmap / Overlay</span></div>
+      <div class="video-frame-box" style="min-height:330px;">
+        <img id="camoOutImg" class="hidden" alt="Camouflage Annotated Frame" />
+        <div class="video-placeholder" id="camoOutPlaceholder">HIGHLIGHTED ANOMALY REGIONS WILL APPEAR HERE</div>
+      </div>
+    </div>
+  </div>
+</section>

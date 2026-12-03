@@ -1,0 +1,717 @@
+/* COCKPIT V2.0 — Three-Layer Industrial Aircraft Avionics Design System
+   Layer 1: Structural Panel (matte anodized gunmetal / satin aluminium)
+   Layer 2: Instrument Housing (recessed modules, display bezels, control surfaces)
+   Layer 3: Digital Display (crisp black glass-cockpit screens)
+*/
+
+:root,
+[data-theme="dark"] {
+  /* Layer 1 & 2: Night Flight Deck (Matte Gunmetal & Anodized Charcoal) */
+  --panel-primary: #121619;
+  --panel-secondary: #1b2024;
+  --panel-metal: #242a2f;
+  --panel-border: #323a42;
+  --panel-seam: #272e35;
+  /* Layer 3: Digital Glass Display */
+  --panel-recessed: #06080a;
+  --display-border: #2a3239;
+
+  /* Typography */
+  --text-primary: #eef2f5;
+  --text-secondary: #9ba6af;
+  --text-technical: #e6a948;
+  --text-recessed: #eef4f8;
+
+  /* Hardware Status Colors (Identical across themes) */
+  --accent-green: #00d98b;
+  --accent-amber: #f5a623;
+  --accent-red: #ef4454;
+  --accent-cyan: #18b8f0;
+
+  /* Physical Controls */
+  --button-raised: #272e34;
+  --button-hover: #303840;
+  --button-pressed: #161a1e;
+  --digital-btn-bg: rgba(255, 255, 255, 0.04);
+  --digital-btn-hover: rgba(255, 255, 255, 0.09);
+  --instrument-glow: 0 0 6px rgba(238, 242, 245, 0.14);
+  --bevel-top: rgba(255, 255, 255, 0.07);
+  --bevel-bottom: rgba(0, 0, 0, 0.55);
+
+  --topbar-bg: #171c20;
+  --sidebar-bg: #161b1f;
+  --knob-body: radial-gradient(circle at 35% 30%, #687279 0%, #3d454b 65%, #23282c 100%);
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 60px;
+  --topbar-height: 62px;
+}
+
+[data-theme="light"] {
+  /* Layer 1 & 2: Day Flight Deck (Satin Aircraft Aluminium, NO bright white SaaS cards) */
+  --panel-primary: #c2c9ce;
+  --panel-secondary: #cfd5d9;
+  --panel-metal: #b6bec4;
+  --panel-border: #879199;
+  --panel-seam: #9aa4ac;
+  /* Layer 3: Digital Glass Display stays dark for aviation contrast */
+  --panel-recessed: #0c1014;
+  --display-border: #556068;
+
+  /* Typography */
+  --text-primary: #182026;
+  --text-secondary: #48545d;
+  --text-technical: #2d3840;
+  --text-recessed: #eef4f8;
+
+  /* Hardware Status Colors (Identical) */
+  --accent-green: #00c47d;
+  --accent-amber: #e69512;
+  --accent-red: #dc3545;
+  --accent-cyan: #009fdf;
+
+  /* Physical Controls */
+  --button-raised: #dce1e4;
+  --button-hover: #e6eaec;
+  --button-pressed: #aeb6bc;
+  --digital-btn-bg: rgba(24, 32, 38, 0.06);
+  --digital-btn-hover: rgba(24, 32, 38, 0.12);
+  --instrument-glow: none;
+  --bevel-top: rgba(255, 255, 255, 0.55);
+  --bevel-bottom: rgba(24, 32, 38, 0.22);
+
+  --topbar-bg: #c6cdd2;
+  --sidebar-bg: #bcc4c9;
+  --knob-body: radial-gradient(circle at 35% 30%, #eceff1 0%, #bcc4c9 65%, #8f99a1 100%);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--panel-primary);
+  color: var(--text-primary);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.42;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.22s ease, color 0.18s ease;
+}
+
+h1, h2, h3, .brand-title, .panel-title {
+  font-family: "Rajdhani", "IBM Plex Sans", sans-serif;
+}
+
+.mono {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app-shell {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* =========================================================================
+   SIDEBAR — REFINED AIRCRAFT SYSTEMS SELECTION PANEL
+   ========================================================================= */
+.sidebar {
+  width: var(--sidebar-width);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  transition: width 0.2s ease, transform 0.2s ease, background-color 0.22s ease;
+  z-index: 40;
+}
+
+body.sidebar-collapsed .sidebar {
+  width: var(--sidebar-collapsed-width);
+}
+
+.brand-header {
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--panel-recessed);
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 3px;
+  background: #14191d;
+  border: 1px solid #353f47;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.brand-meta {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.brand-title {
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  font-size: 17px;
+  color: #f0f4f8;
+  line-height: 1.05;
+}
+
+.brand-sub {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--accent-amber);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+body.sidebar-collapsed .brand-meta,
+body.sidebar-collapsed .nav-section-label,
+body.sidebar-collapsed .nav-label,
+body.sidebar-collapsed .sidebar-footer-text {
+  display: none;
+}
+
+body.sidebar-collapsed .brand-header {
+  justify-content: center;
+  padding: 0;
+}
+
+.nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-seam);
+}
+
+.nav-group:last-child {
+  border-bottom: none;
+}
+
+.nav-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--text-secondary);
+  padding: 2px 8px 4px;
+  text-transform: uppercase;
+}
+
+/* Clean Compact Sidebar Navigation (No chunky 3D raised buttons) */
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+}
+
+body.sidebar-collapsed .nav-item {
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.nav-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.nav-item:hover {
+  background: var(--digital-btn-hover);
+}
+
+.nav-item:hover svg {
+  color: var(--text-primary);
+}
+
+.nav-item.active {
+  background: var(--panel-recessed);
+  border-color: var(--display-border);
+  border-left: 2px solid var(--accent-cyan);
+  color: #f0f4f8;
+  font-weight: 600;
+}
+
+.nav-item.active svg {
+  color: var(--accent-cyan);
+}
+
+.sidebar-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--panel-border);
+  background: var(--panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #eef4f8;
+  letter-spacing: 0.04em;
+}
+
+.sidebar-version {
+  font-size: 10px;
+  color: #9ba6af;
+  padding-left: 15px;
+}
+
+body.sidebar-collapsed .sidebar-footer {
+  align-items: center;
+  padding: 10px 6px;
+}
+
+.main-workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* =========================================================================
+   TOP ANNUNCIATOR BAR — COMPACT INDUSTRIAL INSTRUMENT STRIP
+   ========================================================================= */
+.topbar {
+  height: var(--topbar-height);
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.topbar-pills {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.topbar-pills::-webkit-scrollbar { display: none; }
+
+.top-pill-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  background: var(--panel-recessed);
+  border: 1px solid var(--display-border);
+  color: var(--text-recessed);
+  cursor: pointer;
+  flex-shrink: 0;
+  min-height: 40px;
+  transition: border-color 0.14s ease;
+}
+
+.top-pill-box:hover {
+  border-color: var(--accent-cyan);
+}
+
+.top-pill-box.is-online {
+  border-color: rgba(0, 217, 139, 0.48);
+}
+
+.top-pill-box.is-error {
+  border-color: rgba(239, 68, 84, 0.55);
+}
+
+.ann-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #525c64;
+  flex-shrink: 0;
+}
+
+.top-pill-box.is-online .ann-led {
+  background: var(--accent-green);
+  box-shadow: 0 0 5px rgba(0, 217, 139, 0.7);
+}
+
+.top-pill-box.is-error .ann-led {
+  background: var(--accent-red);
+  box-shadow: 0 0 5px rgba(239, 68, 84, 0.7);
+}
+
+.top-pill-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.top-pill-name {
+  font-size: 9px;
+  font-weight: 600;
+  color: #8f9ba4;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.top-pill-val {
+  font-size: 11px;
+  font-weight: 600;
+  color: #eef4f8;
+}
+
+.top-pill-val.ok { color: var(--accent-green); }
+.top-pill-val.warn { color: var(--accent-amber); }
+.top-pill-val.err { color: var(--accent-red); }
+.top-pill-val.muted { color: #9ba6af; }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.clock-stack {
+  background: var(--panel-recessed);
+  border: 1px solid var(--display-border);
+  border-radius: 3px;
+  padding: 4px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.clock-time {
+  font-size: 12px;
+  font-weight: 600;
+  color: #eef4f8;
+}
+
+.clock-date {
+  font-size: 9.5px;
+  color: #8f9ba4;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 3px;
+  border: 1px solid var(--panel-border);
+  background: var(--digital-btn-bg);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.icon-btn svg { width: 15px; height: 15px; }
+.icon-btn:hover { background: var(--digital-btn-hover); border-color: var(--accent-cyan); }
+
+.theme-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 1px solid var(--panel-border);
+  background: var(--button-raised);
+  color: var(--text-primary);
+  font-family: "Rajdhani", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.theme-switch-btn:hover { background: var(--button-hover); border-color: var(--accent-amber); }
+.theme-switch-btn svg { width: 14px; height: 14px; color: var(--accent-amber); }
+
+.notif-count-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}
+
+.demo-banner {
+  background: #231908;
+  border-bottom: 1px solid var(--accent-amber);
+  color: var(--accent-amber);
+  padding: 5px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* Content Area & Responsive Grids */
+.view-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 22px;
+}
+
+.view-section {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+.view-section.active { display: flex; }
+
+.ov-row-2 {
+  display: grid;
+  grid-template-columns: 36fr 24fr 40fr;
+  gap: 12px;
+}
+.ov-row-3 {
+  display: grid;
+  grid-template-columns: 40fr 25fr 35fr;
+  gap: 12px;
+}
+.ov-row-4 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid-2-wide { display: grid; grid-template-columns: 1.45fr 1fr; gap: 12px; }
+.grid-split-right { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; }
+
+/* =========================================================================
+   THREE BUTTON FAMILIES:
+   1. Digital Action (.btn)
+   2. Momentary Physical Pushbutton (.btn-momentary / .btn-primary / .btn-success)
+   3. Guarded Control (.btn-guarded / .btn-danger)
+   ========================================================================= */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--panel-border);
+  background: var(--digital-btn-bg);
+  color: var(--text-primary);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
+}
+
+.btn svg { width: 13.5px; height: 13.5px; }
+.btn:hover:not(:disabled) { background: var(--digital-btn-hover); border-color: var(--accent-cyan); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn-sm { padding: 4px 8px; font-size: 11px; }
+
+/* Family A: Physical Momentary Pushbuttons */
+.btn-momentary,
+.btn-primary,
+.btn-success {
+  background: var(--button-raised);
+  border: 1px solid var(--panel-border);
+  box-shadow: inset 0 1px 0 var(--bevel-top), 0 1px 2px var(--bevel-bottom);
+  font-family: "Rajdhani", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.btn-primary {
+  border-color: var(--accent-cyan);
+  box-shadow: inset 0 1px 0 var(--bevel-top), inset 0 -2px 0 rgba(24, 184, 240, 0.45), 0 1px 2px var(--bevel-bottom);
+}
+.btn-success {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  box-shadow: inset 0 1px 0 var(--bevel-top), inset 0 -2px 0 rgba(0, 217, 139, 0.45), 0 1px 2px var(--bevel-bottom);
+}
+.btn-momentary:hover:not(:disabled),
+.btn-primary:hover:not(:disabled),
+.btn-success:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+.btn-momentary:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-success:active:not(:disabled) {
+  transform: translateY(1.5px);
+  background: var(--button-pressed);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.btn-warning {
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+/* Family B: Guarded Controls (for STOP STREAM, RESET, CLEAR, DELETE) */
+.btn-guarded,
+.btn-danger {
+  position: relative;
+  background: var(--button-raised);
+  border: 1px solid var(--accent-red);
+  border-left: 4px solid var(--accent-red);
+  color: var(--accent-red);
+  font-family: "Rajdhani", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 0 var(--bevel-top), 0 1px 2px var(--bevel-bottom);
+}
+.btn-guarded:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 84, 0.14);
+}
+.btn-guarded:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: translateY(1.5px);
+}
+
+/* Inputs & Form Grid */
+.input,
+.select {
+  background: var(--panel-recessed);
+  border: 1px solid var(--display-border);
+  border-radius: 3px;
+  color: var(--text-recessed);
+  padding: 6px 9px;
+  font-size: 12px;
+  outline: none;
+}
+.input:focus,
+.select:focus {
+  border-color: var(--accent-cyan);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.form-field { display: flex; flex-direction: column; gap: 4px; }
+.form-field label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.form-field.full-span { grid-column: 1 / -1; }
+
+.text-muted { color: var(--text-secondary); }
+.text-accent { color: var(--accent-cyan); }
+.text-success { color: var(--accent-green); }
+.text-warning { color: var(--accent-amber); }
+.text-critical { color: var(--accent-red); }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--panel-recessed); }
+::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 3px; }
+
+@media (max-width: 1320px) {
+  .ov-row-2,
+  .ov-row-3 { grid-template-columns: 1fr 1fr; }
+  .ov-row-4,
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-2-wide,
+  .grid-split-right { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 960px) {
+  .ov-row-2,
+  .ov-row-3,
+  .ov-row-4,
+  .grid-3,
+  .grid-2,
+  .grid-4,
+  .form-grid { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    width: var(--sidebar-width) !important;
+  }
+  .sidebar.mobile-open { transform: translateX(0); box-shadow: 0 0 28px rgba(0, 0, 0, 0.65); }
+  .topbar { height: auto; min-height: var(--topbar-height); flex-wrap: wrap; padding: 8px 12px; }
+  .topbar-pills { order: 3; width: 100%; }
+}

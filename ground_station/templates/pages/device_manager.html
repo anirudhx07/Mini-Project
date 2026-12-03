@@ -1,0 +1,157 @@
+<!-- PAGE 8: DEVICE MANAGER (DUAL ESP32 HARDWARE CONTROL CENTER) -->
+<section class="view-section" id="view-devices">
+  <div class="guide-box">
+    <strong>Dual-ESP32 Isolation Architecture:</strong> Main ESP32 DevKit (Device 01) handles flight telemetry independently from ESP32-CAM OV2640 (Device 02). Both devices operate concurrently and cannot open the same COM port simultaneously.
+  </div>
+
+  <div class="grid-2">
+    <!-- DEVICE 01: MAIN ESP32 DEVKIT (TELEMETRY CONTROLLER) -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="cpu"></i> Device 01 — Main ESP32 DevKit (Telemetry Controller)</span>
+        <span class="badge badge-muted mono" id="dmEspConnBadge">DISCONNECTED</span>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field full-span">
+          <label>Communication Mode</label>
+          <select id="dmCommMode" class="select">
+            <option value="USB_SERIAL">USB Serial (Default — Direct Cable)</option>
+            <option value="UDP_WIFI">Wi-Fi UDP (Wireless Telemetry Port 4210)</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>USB COM Port (Device 01)</label>
+          <select id="serialPortSelect" class="select"></select>
+        </div>
+
+        <div class="form-field">
+          <label>Baud Rate</label>
+          <select id="serialBaudSelect" class="select">
+            <option value="9600">9600</option>
+            <option value="57600">57600</option>
+            <option value="115200" selected>115200 (Default)</option>
+            <option value="230400">230400</option>
+            <option value="460800">460800</option>
+            <option value="921600">921600</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <button class="btn btn-sm btn-momentary" id="btnRefreshPorts">Refresh COM Ports</button>
+        <button class="btn btn-sm btn-momentary btn-primary" id="btnSerialConnect">Connect Main ESP32</button>
+        <button class="btn btn-sm btn-guarded" id="btnSerialDisconnect">Disconnect Main ESP32</button>
+      </div>
+
+      <div class="form-grid" style="margin-top:4px;">
+        <div class="form-field">
+          <label>UDP Listen Port</label>
+          <input type="number" id="dmUdpPort" class="input" value="4210" min="1024" max="65535" />
+        </div>
+        <div class="form-field" style="justify-content:flex-end;">
+          <div class="toolbar-group">
+            <button class="btn btn-sm" id="btnDmUdpStart">Start UDP</button>
+            <button class="btn btn-sm" id="btnDmUdpStop">Stop UDP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="kv-row"><span>Selected / Active Port</span><strong class="mono" id="dmEspPort">--</strong></div>
+        <div class="kv-row"><span>MPU6050 Status</span><strong class="mono" id="dmMpuStatus">WAITING_FOR_DATA</strong></div>
+        <div class="kv-row"><span>Packet Rate / Total</span><strong class="mono" id="dmEspRate">0.0 Hz (0 pkts)</strong></div>
+        <div class="kv-row"><span>Last Packet Received</span><strong class="mono" id="dmEspLastPkt">--</strong></div>
+        <div class="kv-row"><span>Last Error</span><strong class="mono text-warning" id="dmEspLastErr">None</strong></div>
+      </div>
+
+      <div class="guide-box mono" style="font-size:11px;">
+        MPU6050 Wiring: SDA &rarr; GPIO 21 | SCL &rarr; GPIO 22 | I2C Addr 0x68 | 115200 baud CSV (ax,ay,az,gx,gy,gz,pitch,roll or millis+8)
+      </div>
+    </div>
+
+    <!-- DEVICE 02: ESP32-CAM OV2640 -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="camera"></i> Device 02 — ESP32-CAM OV2640</span>
+        <span class="badge badge-muted mono" id="dmCamStreamBadge">STOPPED</span>
+      </div>
+
+      <!-- Sub-panel A: USB Serial Diagnostics -->
+      <div class="sub-label">A. ESP32-CAM USB Serial Diagnostics (Optional — Independent of Wi-Fi Stream)</div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>CAM USB COM Port</label>
+          <select id="camSerialPortSelect" class="select"></select>
+        </div>
+        <div class="form-field">
+          <label>CAM Baud Rate</label>
+          <select id="camSerialBaudSelect" class="select">
+            <option value="9600">9600</option>
+            <option value="57600">57600</option>
+            <option value="115200" selected>115200 (Default)</option>
+            <option value="230400">230400</option>
+          </select>
+        </div>
+      </div>
+      <div class="toolbar-group">
+        <button class="btn btn-sm btn-momentary btn-primary" id="btnCamSerialConnect">Connect CAM USB</button>
+        <button class="btn btn-sm btn-guarded" id="btnCamSerialDisconnect">Disconnect CAM USB</button>
+        <span class="badge badge-muted mono" id="camSerialConnBadge">DISCONNECTED</span>
+        <button class="btn btn-sm" id="btnClearCamConsole">Clear Log</button>
+      </div>
+      <div class="serial-console" id="camSerialConsoleBox">
+        <div class="text-muted">ESP32-CAM USB diagnostic output will appear here when connected...</div>
+      </div>
+      <div class="kv-row"><span>Latest USB Line</span><strong class="mono text-muted" id="camSerialLastLine" style="font-size:11px;">--</strong></div>
+
+      <!-- Sub-panel B: Independent Wi-Fi Video Streaming -->
+      <div class="sub-label" style="margin-top:6px;">B. Independent Wi-Fi MJPEG Streaming</div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Camera IP</label>
+          <input type="text" id="dmCamIp" class="input" value="10.159.217.26" />
+        </div>
+        <div class="form-field">
+          <label>Stream Port</label>
+          <input type="number" id="dmCamPort" class="input" value="81" min="1" max="65535" />
+        </div>
+        <div class="form-field full-span">
+          <label>Stream URL</label>
+          <input type="text" id="dmCamUrl" class="input" value="http://10.159.217.26:81/stream" />
+        </div>
+      </div>
+      <div class="toolbar-group">
+        <button class="btn btn-sm" id="btnDmCamTest">Test Connection</button>
+        <button class="btn btn-sm btn-momentary btn-primary" id="btnDmCamSave">Save Config</button>
+        <button class="btn btn-sm btn-momentary btn-success" id="btnDmCamStart">Start Stream</button>
+        <button class="btn btn-sm btn-guarded" id="btnDmCamStop">Stop Stream</button>
+      </div>
+      <div class="kv-row"><span>Probe / Stream Result</span><strong class="mono" id="dmCamProbeResult">--</strong></div>
+    </div>
+  </div>
+
+  <!-- COM Port Collision Guard / Active Reservations -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title"><i data-lucide="shield-check"></i> Detected COM Ports &amp; Active Exclusive Locks</span>
+      <button class="btn btn-sm" id="btnDmRefreshLocks">Refresh Table</button>
+    </div>
+    <div class="table-wrap" style="max-height:200px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Port</th>
+            <th>Hardware Description</th>
+            <th>Chip / Driver Hint</th>
+            <th>Current Lock Owner</th>
+          </tr>
+        </thead>
+        <tbody id="dmPortsTableBody">
+          <tr><td colspan="4" class="text-muted">Scanning COM ports...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

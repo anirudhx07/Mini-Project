@@ -1,0 +1,95 @@
+<!-- PAGE 2: FLIGHT TELEMETRY & OSCILLOSCOPE (MPU6050) -->
+<section class="view-section" id="view-telemetry">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="badge badge-muted mono" id="telMpuBadge">WAITING_FOR_DATA</span>
+      <span class="badge badge-info mono" id="telSourceBadge">SOURCE: --</span>
+      <span class="mono text-muted" style="font-size:11.5px;">Rate: <strong id="telRateVal">0.0</strong> Hz</span>
+      <span class="mono text-muted" style="font-size:11.5px;">Pkts: <strong id="telCountVal">0</strong></span>
+      <span class="mono text-muted" style="font-size:11.5px;">Bad: <strong id="telBadCountVal">0</strong></span>
+      <span class="mono text-muted" style="font-size:11.5px;">Last: <strong id="telLastTimeVal">--</strong></span>
+    </div>
+    <div class="toolbar-group">
+      <div class="av-knob-wrap" data-knob-id="telScale" data-min="30" data-max="300" data-step="30" data-value="60" title="Oscilloscope Window Points (Drag or Scroll)">
+        <div class="av-knob-dial" role="slider" tabindex="0" aria-label="Telemetry Scale">
+          <div class="av-knob-cap"></div>
+        </div>
+        <div class="av-knob-meta">
+          <span class="av-knob-title">Scope Scale</span>
+          <span class="av-knob-val">60</span>
+        </div>
+      </div>
+
+      <label class="av-toggle" title="Toggle Simulated Telemetry Demo Mode">
+        <input type="checkbox" id="chkTelDemoToggle" />
+        <span class="av-toggle-housing"><span class="av-toggle-bat"></span></span>
+        <span class="av-toggle-led"></span>
+        <span class="av-toggle-label">Demo Mode</span>
+      </label>
+
+      <button class="btn btn-sm" id="btnTelPause">Pause</button>
+      <button class="btn btn-sm btn-guarded" id="btnTelClear">Clear</button>
+      <button class="btn btn-sm" id="btnTelExport">Export CSV</button>
+      <button class="btn btn-sm btn-momentary btn-primary" id="btnCalibrateZero">Zero Level</button>
+      <button class="btn btn-sm btn-guarded" id="btnCalibrateReset">Reset Offset</button>
+    </div>
+  </div>
+
+  <!-- Recessed Numerical IMU Windows -->
+  <div class="grid-4">
+    <div class="metric-card"><span class="metric-label">ACCEL X (m/s&sup2;)</span><span class="metric-value mono" id="telAx">--</span></div>
+    <div class="metric-card"><span class="metric-label">ACCEL Y (m/s&sup2;)</span><span class="metric-value mono" id="telAy">--</span></div>
+    <div class="metric-card"><span class="metric-label">ACCEL Z (m/s&sup2;)</span><span class="metric-value mono" id="telAz">--</span></div>
+    <div class="metric-card"><span class="metric-label">G-LOAD</span><span class="metric-value mono" id="telGLoad">-- g</span></div>
+    <div class="metric-card"><span class="metric-label">GYRO X (&deg;/s)</span><span class="metric-value mono" id="telGx">--</span></div>
+    <div class="metric-card"><span class="metric-label">GYRO Y (&deg;/s)</span><span class="metric-value mono" id="telGy">--</span></div>
+    <div class="metric-card"><span class="metric-label">GYRO Z YAW (&deg;/s)</span><span class="metric-value mono" id="telGz">--</span></div>
+    <div class="metric-card"><span class="metric-label">PITCH / ROLL</span><span class="metric-value mono" id="telPitchRoll">-- / --</span></div>
+  </div>
+
+  <div class="notice notice-warning hidden" id="telErrorNotice"></div>
+
+  <!-- Oscilloscope Telemetry Displays -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="activity"></i> Accelerometer Oscilloscope (m/s&sup2;)</span></div>
+      <div class="chart-box tall"><canvas id="chartAccel"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="rotate-cw"></i> Gyroscope Oscilloscope (&deg;/s)</span></div>
+      <div class="chart-box tall"><canvas id="chartGyro"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2-wide">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="compass"></i> Attitude Pitch &amp; Roll Scope (&deg;)</span></div>
+      <div class="chart-box tall"><canvas id="chartOrientation"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title"><i data-lucide="table"></i> Channel Statistics &amp; Sensor Scope</span></div>
+      <div class="table-wrap" style="max-height:220px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Channel</th>
+              <th>Current</th>
+              <th>Min</th>
+              <th>Max</th>
+            </tr>
+          </thead>
+          <tbody id="telStatsBody" class="mono">
+            <tr><td>Pitch (&deg;)</td><td id="statPitchCur">--</td><td id="statPitchMin">--</td><td id="statPitchMax">--</td></tr>
+            <tr><td>Roll (&deg;)</td><td id="statRollCur">--</td><td id="statRollMin">--</td><td id="statRollMax">--</td></tr>
+            <tr><td>Total Accel (m/s&sup2;)</td><td id="statAccCur">--</td><td id="statAccMin">--</td><td id="statAccMax">--</td></tr>
+            <tr><td>Yaw Rate GZ (&deg;/s)</td><td id="statGzCur">--</td><td id="statGzMin">--</td><td id="statGzMax">--</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="guide-box">
+        MPU6050 provides 3-axis acceleration &amp; 3-axis angular rate (6-DOF). Absolute compass heading and barometric altitude are not present on this hardware module.
+      </div>
+    </div>
+  </div>
+</section>

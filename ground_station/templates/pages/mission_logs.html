@@ -1,0 +1,98 @@
+<!-- PAGE 9: MISSION LOGS & SESSIONS -->
+<section class="view-section" id="view-logs">
+  <!-- Active Mission Control Bar -->
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <span class="panel-title"><i data-lucide="flag"></i> Active Mission:</span>
+      <span class="badge badge-info mono" id="activeMissionBadge">--</span>
+      <input type="text" id="newMissionNotes" class="input" placeholder="Mission notes / flight description..." style="min-width:230px;" />
+      <button class="btn btn-sm btn-primary" id="btnStartMission">Start New Mission</button>
+      <button class="btn btn-sm btn-warning" id="btnEndMission">End Active Mission</button>
+    </div>
+    <div class="toolbar-group">
+      <button class="btn btn-sm" id="btnExportLogsCsv">Export CSV</button>
+      <button class="btn btn-sm" id="btnExportLogsJson">Export JSON</button>
+      <button class="btn btn-sm btn-guarded" id="btnClearLogs">Clear All Logs</button>
+    </div>
+  </div>
+
+  <!-- Mission Sessions Table -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title"><i data-lucide="folder-kanban"></i> Mission History</span>
+      <div class="toolbar-group">
+        <select id="logMissionFilter" class="select">
+          <option value="ALL">All Missions</option>
+        </select>
+        <button class="btn btn-sm" id="btnRefreshMissions">Refresh</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:200px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Mission ID</th>
+            <th>Start Time</th>
+            <th>End Time</th>
+            <th>Duration</th>
+            <th>Status</th>
+            <th>Events</th>
+            <th>Captures</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="missionsTableBody">
+          <tr><td colspan="9" class="text-muted">Loading mission sessions...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Event Log Search & Filter + Records Table -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title"><i data-lucide="database"></i> Event Records</span>
+      <span class="mono text-muted" style="font-size:11px;" id="logsCountLabel">0 records</span>
+    </div>
+    <div class="toolbar-group" style="margin-bottom:4px;">
+      <input type="text" id="logSearchInput" class="input" placeholder="Search message or image filename..." style="min-width:220px;" />
+      <select id="logCategoryFilter" class="select">
+        <option value="ALL">All Categories</option>
+        <option value="ESP32">ESP32</option>
+        <option value="MPU6050">MPU6050</option>
+        <option value="CAMERA">CAMERA</option>
+        <option value="CAM_USB">CAM_USB</option>
+        <option value="AI">AI</option>
+        <option value="TRACKING">TRACKING</option>
+        <option value="CAMOUFLAGE">CAMOUFLAGE</option>
+        <option value="SYSTEM">SYSTEM</option>
+      </select>
+      <select id="logLevelFilter" class="select">
+        <option value="ALL">All Levels</option>
+        <option value="INFO">INFO</option>
+        <option value="WARNING">WARNING</option>
+        <option value="ERROR">ERROR</option>
+      </select>
+      <input type="date" id="logDateFrom" class="input" title="From Date" />
+      <input type="date" id="logDateTo" class="input" title="To Date" />
+      <button class="btn btn-sm btn-primary" id="btnFilterLogs">Filter</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Mission</th>
+            <th>Category</th>
+            <th>Level</th>
+            <th>Message</th>
+            <th>Snapshot</th>
+          </tr>
+        </thead>
+        <tbody id="logsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

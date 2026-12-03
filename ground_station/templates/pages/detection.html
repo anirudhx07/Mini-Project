@@ -1,0 +1,76 @@
+<!-- PAGE 5: OBJECT DETECTION (YOLOv8) -->
+<section class="view-section" id="view-detection">
+  <div class="panel toolbar-panel">
+    <div class="toolbar-group">
+      <label class="av-toggle" title="Toggle YOLOv8 Object Detection Engine">
+        <input type="checkbox" id="chkDetEnable" />
+        <span class="av-toggle-housing"><span class="av-toggle-bat"></span></span>
+        <span class="av-toggle-led"></span>
+        <span class="av-toggle-label">AI Enable</span>
+      </label>
+
+      <button class="btn btn-sm btn-momentary btn-primary" id="btnDetStart">Start AI</button>
+      <button class="btn btn-sm btn-guarded" id="btnDetStop">Stop AI</button>
+
+      <div class="av-knob-wrap" data-knob-id="detConf" data-min="0.1" data-max="0.95" data-step="0.05" data-value="0.45" title="AI Confidence Threshold (Drag or Scroll)">
+        <div class="av-knob-dial" role="slider" tabindex="0" aria-label="Confidence Threshold"><div class="av-knob-cap"></div></div>
+        <div class="av-knob-meta"><span class="av-knob-title">Conf</span><span class="av-knob-val">0.45</span></div>
+        <input type="hidden" id="detConfSlider" value="0.45" />
+      </div>
+
+      <div class="av-knob-wrap" data-knob-id="detSkip" data-min="1" data-max="5" data-step="1" data-value="2" title="Inference Frame Skip (Drag or Scroll)">
+        <div class="av-knob-dial" role="slider" tabindex="0" aria-label="Frame Skip"><div class="av-knob-cap"></div></div>
+        <div class="av-knob-meta"><span class="av-knob-title">Skip</span><span class="av-knob-val">2</span></div>
+        <input type="hidden" id="detFrameSkip" value="2" />
+      </div>
+
+      <button class="btn btn-sm" id="btnDetCapture">Save Frame</button>
+    </div>
+    <div class="toolbar-group">
+      <span class="badge badge-muted mono" id="detStatusBadge">IDLE</span>
+      <span class="badge badge-info mono" id="detDeviceBadge">DEVICE: --</span>
+      <span class="badge badge-info mono" id="detInfBadge">-- ms</span>
+    </div>
+  </div>
+
+  <div class="notice notice-warning hidden" id="detUnavailableMsg"></div>
+
+  <div class="grid-split-right">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title"><i data-lucide="scan-search"></i> Annotated YOLOv8 Feed</span>
+        <span class="mono text-muted" style="font-size:11px;">Detections: <strong id="detCountBadge">0</strong></span>
+      </div>
+      <div class="video-frame-box" style="min-height:380px;">
+        <img id="detFeedImg" class="hidden" alt="Object Detection Annotated Stream" />
+        <div class="video-placeholder" id="detFeedPlaceholder">OBJECT DETECTION IDLE — START CAMERA FEED &amp; ENGAGE START AI</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title"><i data-lucide="layers"></i> Class Breakdown</span></div>
+        <div class="class-pills" id="detClassSummary">
+          <span class="text-muted" style="font-size:12px;">No active detections.</span>
+        </div>
+      </div>
+
+      <div class="panel" style="flex:1;">
+        <div class="panel-header"><span class="panel-title"><i data-lucide="list"></i> Detected Objects</span></div>
+        <div class="table-wrap" style="max-height:295px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Conf</th>
+                <th>Bounding Box</th>
+                <th>Center</th>
+              </tr>
+            </thead>
+            <tbody id="detObjectsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
