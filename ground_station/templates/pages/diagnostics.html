@@ -6,6 +6,7 @@
       <span class="badge badge-success mono" id="diagOverallBadge">NOMINAL</span>
     </div>
     <div class="toolbar-group">
+      <button class="btn btn-sm btn-momentary" id="btnDiagTestCam">Test Camera Connection</button>
       <button class="btn btn-sm btn-primary" id="btnRefreshDiag">Run Diagnostics Refresh</button>
       <button class="btn btn-sm" id="btnInspectDiagJson">Inspect Raw JSON</button>
     </div>
@@ -21,6 +22,11 @@
         <div class="kv-row"><span>UDP Listener (4210)</span><strong class="mono" id="diagUdp">--</strong></div>
         <div class="kv-row"><span>ESP32-CAM USB</span><strong class="mono" id="diagCamUsb">--</strong></div>
         <div class="kv-row"><span>ESP32-CAM Wi-Fi</span><strong class="mono" id="diagCamWifi">--</strong></div>
+        <div class="kv-row"><span>Camera IP</span><strong class="mono" id="diagCamIp">--</strong></div>
+        <div class="kv-row"><span>HTTP Reachable</span><strong class="mono" id="diagCamReach">--</strong></div>
+        <div class="kv-row"><span>Last Connected</span><strong class="mono" id="diagCamLastConn">--</strong></div>
+        <div class="kv-row"><span>Last Failure</span><strong class="mono text-warning" id="diagCamLastFail">--</strong></div>
+        <div class="kv-row"><span>Reconnects / Startup</span><strong class="mono" id="diagCamStats">0 / -- ms</strong></div>
         <div class="kv-row"><span>Active COM Locks</span><strong class="mono" id="diagComLocks">None</strong></div>
       </div>
     </div>

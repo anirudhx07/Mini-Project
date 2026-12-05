@@ -59,6 +59,56 @@ static esp_err_t health_handler(httpd_req_t *req) {
     return httpd_resp_send(req, body, strlen(body));
 }
 
+static esp_err_t status_handler(httpd_req_t *req) {
+    sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        return httpd_resp_send_500(req);
+    }
+    char json_buf[256];
+    snprintf(
+        json_buf, sizeof(json_buf),
+        "{\"framesize\":%d,\"quality\":%d,\"brightness\":%d,\"contrast\":%d,\"saturation\":%d,\"aec\":%d,\"gainceiling\":%d}",
+        s->status.framesize, s->status.quality, s->status.brightness,
+        s->status.contrast, s->status.saturation, s->status.aec, s->status.gainceiling
+    );
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_send(req, json_buf, strlen(json_buf));
+}
+
+static esp_err_t control_handler(httpd_req_t *req) {
+    char query[128];
+    char var_name[32];
+    char val_str[16];
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
+        httpd_query_key_value(query, "var", var_name, sizeof(var_name)) != ESP_OK ||
+        httpd_query_key_value(query, "val", val_str, sizeof(val_str)) != ESP_OK) {
+        httpd_resp_send_404(req);
+        return ESP_FAIL;
+    }
+    int val = atoi(val_str);
+    sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        return httpd_resp_send_500(req);
+    }
+    int res = 0;
+    if (!strcmp(var_name, "framesize")) res = s->set_framesize(s, (framesize_t)val);
+    else if (!strcmp(var_name, "quality")) res = s->set_quality(s, val);
+    else if (!strcmp(var_name, "brightness")) res = s->set_brightness(s, val);
+    else if (!strcmp(var_name, "contrast")) res = s->set_contrast(s, val);
+    else if (!strcmp(var_name, "saturation")) res = s->set_saturation(s, val);
+    else if (!strcmp(var_name, "aec")) res = s->set_exposure_ctrl(s, val);
+    else if (!strcmp(var_name, "gainceiling")) res = s->set_gainceiling(s, (gainceiling_t)val);
+    else res = -1;
+
+    if (res != 0) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_send(req, "{\"ok\":true}", 11);
+}
+
 static esp_err_t stream_handler(httpd_req_t *req) {
     camera_fb_t *fb = NULL;
     esp_err_t res = ESP_OK;
@@ -104,8 +154,22 @@ void startCameraServers() {
         .handler  = health_handler,
         .user_ctx = NULL
     };
+    httpd_uri_t status_uri = {
+        .uri      = "/status",
+        .method   = HTTP_GET,
+        .handler  = status_handler,
+        .user_ctx = NULL
+    };
+    httpd_uri_t control_uri = {
+        .uri      = "/control",
+        .method   = HTTP_GET,
+        .handler  = control_handler,
+        .user_ctx = NULL
+    };
     if (httpd_start(&status_httpd, &config) == ESP_OK) {
         httpd_register_uri_handler(status_httpd, &health_uri);
+        httpd_register_uri_handler(status_httpd, &status_uri);
+        httpd_register_uri_handler(status_httpd, &control_uri);
     }
 
     httpd_config_t stream_cfg = HTTPD_DEFAULT_CONFIG();

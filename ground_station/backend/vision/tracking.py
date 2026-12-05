@@ -85,6 +85,7 @@ class TrackingEngine:
         self.trail_length = int(trail_length)
         self._event_logger = event_logger
         self._socketio = socketio
+        self._servo_controller = None
 
         self._lock = threading.Lock()
         self._model = None
@@ -110,6 +111,9 @@ class TrackingEngine:
 
     def set_socketio(self, socketio):
         self._socketio = socketio
+
+    def set_servo_controller(self, servo_controller):
+        self._servo_controller = servo_controller
 
     def set_selected_track(self, track_id: Optional[int]):
         with self._lock:
@@ -321,6 +325,16 @@ class TrackingEngine:
                 self._total_unique_ids = len(self._seen_ids)
                 self._active_tracks = tracks_out
                 self._inference_ms = round(inf_ms, 1)
+
+            if self._servo_controller is not None and tracks_out:
+                target_tr = next((t for t in tracks_out if t.get("selected")), None)
+                if target_tr is None:
+                    target_tr = max(tracks_out, key=lambda t: t.get("confidence", 0))
+                self._servo_controller.track_target(
+                    tuple(target_tr["bbox"]),
+                    frame.shape[1],
+                    frame.shape[0],
+                )
 
             ok_enc, buf = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 82])
             if ok_enc:

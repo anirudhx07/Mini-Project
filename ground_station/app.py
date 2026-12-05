@@ -11,6 +11,7 @@ from backend.telemetry.telemetry_manager import TelemetryManager
 from backend.telemetry.udp_receiver import UDPTelemetryReceiver
 from backend.telemetry.serial_receiver import SerialTelemetryReceiver
 from backend.telemetry.simulator import TelemetrySimulator
+from backend.telemetry.servo_controller import ServoController
 from backend.camera.camera_manager import CameraManager
 from backend.camera.cam_serial import CamSerialMonitor
 from backend.vision.detection import DetectionEngine
@@ -121,6 +122,15 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
         socketio=socketio,
     )
     app.extensions["cam_serial_monitor"] = cam_serial_monitor
+    servo_controller = ServoController(
+        esp32_ip=getattr(config_cls, "ESP32_DEVKIT_IP", ""),
+        event_logger=event_logger,
+        socketio=socketio,
+    )
+    app.extensions["servo_controller"] = servo_controller
+    detection_engine.set_socketio(socketio)
+    tracking_engine.set_socketio(socketio)
+    tracking_engine.set_servo_controller(servo_controller)
     app.extensions["detection_engine"] = detection_engine
     app.extensions["tracking_engine"] = tracking_engine
     app.extensions["camouflage_analyzer"] = camouflage_analyzer
@@ -140,11 +150,13 @@ def create_app(start_background: bool = True, config_cls=Config) -> Flask:
         socketio.emit("telemetry_update", telemetry_manager.get_state())
         socketio.emit("camera_status_update", camera_manager.get_status())
         socketio.emit("cam_serial_update", cam_serial_monitor.get_status())
+        socketio.emit("servo_update", servo_controller.get_status())
 
     def shutdown_services():
         telemetry_simulator.stop()
         detection_engine.stop()
         tracking_engine.stop()
+        servo_controller.stop()
         camera_manager.stop()
         cam_serial_monitor.disconnect()
         serial_receiver.disconnect()

@@ -272,3 +272,42 @@ def test_camera_gallery_and_sensor_probe_api():
     r_bad_var = client.post("/api/camera/sensor", json={"var": "invalid_var", "val": 1})
     assert r_bad_var.status_code == 400
     assert r_bad_var.get_json()["ok"] is False
+
+
+def test_servo_controller_api_clamping_deadband_and_safety():
+    app, client = _make_client()
+    r_st = client.get("/api/servo/status")
+    assert r_st.status_code == 200
+    assert r_st.get_json()["servo"]["status"] == "UNCONFIGURED"
+
+    # Unconfigured ESP32 DevKit IP returns 400 cleanly without crashing
+    r_unconf = client.post("/api/servo/move", json={"pan": 120, "tilt": 60})
+    assert r_unconf.status_code == 400
+
+    # Configure mock ESP32 DevKit IP and verify angle clamping & deadband
+    r_cfg = client.post("/api/servo/config", json={
+        "esp32_ip": "127.0.0.1:59997",
+        "auto_track": True,
+        "deadband_px": 30,
+        "min_interval_sec": 0.2,
+    })
+    assert r_cfg.status_code == 200
+    sc = app.extensions["servo_controller"]
+    assert sc.clamp_angle(-25) == 0
+    assert sc.clamp_angle(220) == 180
+
+    # Target inside deadband should not move pan/tilt
+    sc.set_angles(90, 90, source="manual")
+    sc.track_target((310, 230, 330, 250), 640, 480)
+    assert sc.get_status()["pan"] == 90
+    assert sc.get_status()["tilt"] == 90
+
+    # Target outside deadband updates angles cleanly
+    sc.track_target((500, 400, 560, 460), 640, 480)
+    assert sc.get_status()["pan"] != 90 or sc.get_status()["tilt"] != 90
+
+    # Camera diagnostics fields present in /api/diagnostics
+    diag = client.get("/api/diagnostics").get_json()
+    cam_diag = diag["hardware"]["camera"]
+    assert "reconnect_attempts" in cam_diag
+    assert "http_reachable" in cam_diag

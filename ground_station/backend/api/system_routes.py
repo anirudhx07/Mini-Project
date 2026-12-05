@@ -41,6 +41,7 @@ def overall_status():
         "camera": cm.get_status(),
         "detection": det.get_status(),
         "tracking": trk.get_status(),
+        "servo": current_app.extensions["servo_controller"].get_status(),
         "camouflage": camo.get_status(),
         "system": mon.get_info(),
     })
@@ -70,6 +71,7 @@ def system_info():
             "history_size": tm.history_size,
         },
         "camera": cm.get_status(),
+        "servo": current_app.extensions["servo_controller"].get_status(),
         "storage": {
             "captures_dir": str(cm.captures_dir),
             "database_path": str(current_app.extensions["event_logger"].db_path),
@@ -165,6 +167,8 @@ def update_settings():
     logger = current_app.extensions["event_logger"]
 
     try:
+        if "esp32_devkit_ip" in body:
+            current_app.extensions["servo_controller"].configure(esp32_ip=str(body.get("esp32_devkit_ip") or ""))
         if "comm_mode" in body:
             new_mode = str(body["comm_mode"]).upper()
             if new_mode not in ("USB_SERIAL", "UDP_WIFI"):
@@ -334,6 +338,7 @@ def system_diagnostics():
             "udp": {"running": udp.is_running(), "host": udp.host, "port": udp.port},
             "esp32_cam_serial": csm_state,
             "camera": cam_state,
+            "servo": current_app.extensions["servo_controller"].get_status(),
             "com_ports": ports,
             "reserved_ports": reserved,
         },

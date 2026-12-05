@@ -131,6 +131,38 @@ window.CockpitTracking = {
     while (feed.children.length > 30) feed.removeChild(feed.lastChild);
   },
 
+  applyServoStatus(servo) {
+    if (!servo) return;
+    const badge = document.getElementById("servoStatusBadge");
+    if (badge) {
+      badge.textContent = servo.status || "UNCONFIGURED";
+      badge.className =
+        servo.status === "ONLINE"
+          ? "badge badge-success mono"
+          : servo.status === "UNREACHABLE"
+          ? "badge badge-critical mono"
+          : "badge badge-muted mono";
+    }
+    const setT = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+    setT("servoPanVal", `${servo.pan ?? 90}°`);
+    setT("servoTiltVal", `${servo.tilt ?? 90}°`);
+    setT("servoEspIp", servo.esp32_ip || "Not set (Settings)");
+
+    const panS = document.getElementById("servoPanSlider");
+    const tiltS = document.getElementById("servoTiltSlider");
+    const chk = document.getElementById("chkServoAutoTrack");
+    const db = document.getElementById("servoDeadbandInput");
+    const rt = document.getElementById("servoRateInput");
+    if (panS && document.activeElement !== panS) panS.value = servo.pan ?? 90;
+    if (tiltS && document.activeElement !== tiltS) tiltS.value = servo.tilt ?? 90;
+    if (chk && document.activeElement !== chk) chk.checked = Boolean(servo.auto_track);
+    if (db && document.activeElement !== db) db.value = servo.deadband_px ?? 24;
+    if (rt && document.activeElement !== rt) rt.value = Math.round((servo.min_interval_sec ?? 0.15) * 1000);
+  },
+
   bindControls() {
     const app = window.CockpitApp;
     const startTrk = async () => {
@@ -174,5 +206,49 @@ window.CockpitTracking = {
       const res = await app.api("/api/tracking/capture", { method: "POST" });
       app.toast(res.ok ? `Tracked snapshot saved: ${res.filename}` : res.error, res.ok ? "success" : "error");
     });
+
+    const moveServo = async () => {
+      const pan = Number(document.getElementById("servoPanSlider")?.value ?? 90);
+      const tilt = Number(document.getElementById("servoTiltSlider")?.value ?? 90);
+      const res = await app.api("/api/servo/move", {
+        method: "POST",
+        body: JSON.stringify({ pan, tilt }),
+      });
+      if (res.servo) this.applyServoStatus(res.servo);
+      if (!res.ok) app.toast(res.error || res.message, "warning");
+    };
+
+    document.getElementById("servoPanSlider")?.addEventListener("input", (e) => {
+      const el = document.getElementById("servoPanVal");
+      if (el) el.textContent = `${e.currentTarget.value}°`;
+    });
+    document.getElementById("servoTiltSlider")?.addEventListener("input", (e) => {
+      const el = document.getElementById("servoTiltVal");
+      if (el) el.textContent = `${e.currentTarget.value}°`;
+    });
+    document.getElementById("servoPanSlider")?.addEventListener("change", moveServo);
+    document.getElementById("servoTiltSlider")?.addEventListener("change", moveServo);
+
+    document.getElementById("btnServoCenter")?.addEventListener("click", async () => {
+      const res = await app.api("/api/servo/center", { method: "POST" });
+      if (res.servo) this.applyServoStatus(res.servo);
+      app.toast(res.ok ? "Servos centered (90° / 90°)" : res.error || res.message, res.ok ? "info" : "warning");
+    });
+
+    const saveServoCfg = async () => {
+      const res = await app.api("/api/servo/config", {
+        method: "POST",
+        body: JSON.stringify({
+          auto_track: Boolean(document.getElementById("chkServoAutoTrack")?.checked),
+          deadband_px: Number(document.getElementById("servoDeadbandInput")?.value || 24),
+          min_interval_sec: Number(document.getElementById("servoRateInput")?.value || 150) / 1000.0,
+        }),
+      });
+      if (res.servo) this.applyServoStatus(res.servo);
+    };
+
+    document.getElementById("chkServoAutoTrack")?.addEventListener("change", saveServoCfg);
+    document.getElementById("servoDeadbandInput")?.addEventListener("change", saveServoCfg);
+    document.getElementById("servoRateInput")?.addEventListener("change", saveServoCfg);
   },
 };

@@ -67,3 +67,50 @@ def tracking_capture():
     if not ok:
         return jsonify({"ok": False, "error": result}), 409
     return jsonify({"ok": True, "filename": result, "url": f"/api/captures/{result}"})
+
+
+@tracking_bp.get("/api/servo/status")
+def servo_status():
+    sc = current_app.extensions["servo_controller"]
+    return jsonify({"ok": True, "servo": sc.get_status()})
+
+
+@tracking_bp.post("/api/servo/move")
+def servo_move():
+    sc = current_app.extensions["servo_controller"]
+    body = request.get_json(silent=True) or {}
+    cur = sc.get_status()
+    try:
+        pan = body.get("pan", cur["pan"])
+        tilt = body.get("tilt", cur["tilt"])
+        ok, msg = sc.set_angles(pan, tilt, source="manual")
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid pan or tilt angle"}), 400
+    return jsonify({"ok": ok, "message": msg, "servo": sc.get_status()}), (200 if ok else 400)
+
+
+@tracking_bp.post("/api/servo/center")
+def servo_center():
+    sc = current_app.extensions["servo_controller"]
+    ok, msg = sc.center()
+    return jsonify({"ok": ok, "message": msg, "servo": sc.get_status()}), (200 if ok else 400)
+
+
+@tracking_bp.post("/api/servo/config")
+def servo_config():
+    sc = current_app.extensions["servo_controller"]
+    body = request.get_json(silent=True) or {}
+    try:
+        sc.configure(
+            esp32_ip=body.get("esp32_ip"),
+            auto_track=body.get("auto_track"),
+            deadband_px=body.get("deadband_px"),
+            min_interval_sec=body.get("min_interval_sec"),
+            gain_pan=body.get("gain_pan"),
+            gain_tilt=body.get("gain_tilt"),
+            invert_pan=body.get("invert_pan"),
+            invert_tilt=body.get("invert_tilt"),
+        )
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid servo configuration parameter"}), 400
+    return jsonify({"ok": True, "servo": sc.get_status()})

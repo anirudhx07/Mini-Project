@@ -33,10 +33,10 @@ class CameraManager:
         width: int = 640,
         height: int = 480,
         target_fps: int = 30,
-        esp32_cam_url: str = "http://10.159.217.26:81/stream",
-        camera_ip: str = "10.159.217.26",
+        esp32_cam_url: str = "http://10.236.169.26:81/stream",
+        camera_ip: str = "10.236.169.26",
         stream_port: int = 81,
-        base_url: str = "http://10.159.217.26",
+        base_url: str = "http://10.236.169.26",
         auto_reconnect: bool = True,
         connect_timeout: float = 4.0,
         event_logger=None,
@@ -54,7 +54,7 @@ class CameraManager:
         self.height = int(height)
         self.target_fps = max(1, min(int(target_fps), 60))
 
-        self.camera_ip = (camera_ip or "10.159.217.26").strip()
+        self.camera_ip = (camera_ip or "10.236.169.26").strip()
         self.stream_port = int(stream_port)
         self.base_url = (base_url or f"http://{self.camera_ip}").strip().rstrip("/")
         self.esp32_cam_url = (esp32_cam_url or f"http://{self.camera_ip}:{self.stream_port}/stream").strip()
@@ -72,6 +72,11 @@ class CameraManager:
         self._latency_ms: Optional[float] = None
         self._detected_resolution: str = ""
         self._last_connected_at: str = ""
+        self._last_failure: str = ""
+        self._last_failure_at: str = ""
+        self._reconnect_attempts: int = 0
+        self._startup_ms: Optional[float] = None
+        self._http_reachable: Optional[bool] = None
         self._status = "DISCONNECTED"
         self._error_message = ""
         self._last_emitted_status = ""
@@ -175,12 +180,17 @@ class CameraManager:
             return True, "Laptop Webcam mode selected (no network camera probe needed)", 0.0
 
         ok, msg, latency = check_esp32cam_health(base_url, timeout=timeout)
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with self._lock:
+            self._http_reachable = ok
             if latency is not None:
                 self._latency_ms = latency
-            if not ok and not self._running:
-                self._error_message = msg
-            elif ok:
+            if not ok:
+                self._last_failure = msg
+                self._last_failure_at = now_str
+                if not self._running:
+                    self._error_message = msg
+            else:
                 self._error_message = ""
         if self._event_logger:
             self._event_logger.log("CAMERA", msg, level="INFO" if ok else "WARNING")
@@ -201,9 +211,13 @@ class CameraManager:
         conn_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
         if not ok:
+            now_fail = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             with self._lock:
                 self._status = "ERROR" if is_esp32 else "UNAVAILABLE"
                 self._error_message = msg
+                self._last_failure = msg
+                self._last_failure_at = now_fail
+                self._http_reachable = False if is_esp32 else self._http_reachable
                 self._latency_ms = None
             if self._event_logger:
                 self._event_logger.log("CAMERA", f"Camera start failed: {msg}", level="ERROR")
@@ -216,7 +230,9 @@ class CameraManager:
             self._running = True
             self._status = "CONNECTED"
             self._error_message = ""
+            self._startup_ms = conn_ms
             self._latency_ms = conn_ms
+            self._http_reachable = True if is_esp32 else self._http_reachable
             self._last_connected_at = now_str
             self._latest_frame = None
             self._latest_jpeg = None
@@ -285,11 +301,15 @@ class CameraManager:
             if not ok or jpeg_bytes is None:
                 source.release()
                 if is_esp32 and auto_reconn:
+                    now_fail = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                     with self._lock:
                         if not self._running:
                             break
                         self._status = "RECONNECTING"
                         self._actual_fps = 0.0
+                        self._http_reachable = False
+                        self._last_failure = "Stream interrupted"
+                        self._last_failure_at = now_fail
                         self._error_message = "Stream interrupted — attempting automatic reconnection"
                     if self._event_logger:
                         self._event_logger.log("CAMERA", "ESP32-CAM stream lost; reconnecting...", level="WARNING")
@@ -307,6 +327,8 @@ class CameraManager:
                             if not self._running:
                                 break
                         t_rec = time.perf_counter()
+                        with self._lock:
+                            self._reconnect_attempts += 1
                         ok_rec, msg_rec = new_src.open()
                         if ok_rec:
                             rec_ms = round((time.perf_counter() - t_rec) * 1000.0, 1)
@@ -314,6 +336,7 @@ class CameraManager:
                                 self._source = new_src
                                 self._status = "CONNECTED"
                                 self._error_message = ""
+                                self._http_reachable = True
                                 self._latency_ms = rec_ms
                                 self._last_connected_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                             if self._event_logger:
@@ -444,7 +467,12 @@ class CameraManager:
                 "target_fps": self.target_fps,
                 "actual_fps": self._actual_fps,
                 "latency_ms": self._latency_ms,
+                "startup_ms": self._startup_ms,
+                "http_reachable": self._http_reachable,
+                "reconnect_attempts": self._reconnect_attempts,
                 "last_connected_at": self._last_connected_at or None,
+                "last_failure": self._last_failure or None,
+                "last_failure_at": self._last_failure_at or None,
                 "frame_id": self._frame_id,
                 "error": self._error_message,
             }

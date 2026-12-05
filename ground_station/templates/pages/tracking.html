@@ -57,6 +57,41 @@
       </div>
 
       <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title"><i data-lucide="move"></i> Camera Gimbal Servos (GPIO25 / GPIO26)</span>
+          <span class="badge badge-muted mono" id="servoStatusBadge">UNCONFIGURED</span>
+        </div>
+        <div class="toolbar-group" style="justify-content:space-between;">
+          <label class="av-toggle" title="Auto-pan/tilt servos to follow locked target">
+            <input type="checkbox" id="chkServoAutoTrack" />
+            <span class="av-toggle-housing"><span class="av-toggle-bat"></span></span>
+            <span class="av-toggle-led"></span>
+            <span class="av-toggle-label">Auto-Track Servos</span>
+          </label>
+          <button class="btn btn-sm btn-momentary" id="btnServoCenter">Center 90&deg;/90&deg;</button>
+        </div>
+        <div class="form-grid" style="gap:8px;">
+          <div class="form-field">
+            <label>Pan (GPIO25): <strong class="mono" id="servoPanVal">90&deg;</strong></label>
+            <input type="range" id="servoPanSlider" min="0" max="180" value="90" />
+          </div>
+          <div class="form-field">
+            <label>Tilt (GPIO26): <strong class="mono" id="servoTiltVal">90&deg;</strong></label>
+            <input type="range" id="servoTiltSlider" min="0" max="180" value="90" />
+          </div>
+          <div class="form-field">
+            <label>Deadband (px)</label>
+            <input type="number" id="servoDeadbandInput" class="input" min="4" max="150" value="24" />
+          </div>
+          <div class="form-field">
+            <label>Rate Limit (ms)</label>
+            <input type="number" id="servoRateInput" class="input" min="50" max="2000" step="50" value="150" />
+          </div>
+        </div>
+        <div class="kv-row"><span>ESP32 DevKit IP</span><strong class="mono" id="servoEspIp">Not set (Settings)</strong></div>
+      </div>
+
+      <div class="panel">
         <div class="panel-header"><span class="panel-title"><i data-lucide="bell"></i> Tracking Events</span></div>
         <div class="event-feed" id="trkEventList" style="max-height:110px;"></div>
       </div>

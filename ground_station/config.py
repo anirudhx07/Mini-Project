@@ -28,6 +28,9 @@ class Config:
     SERIAL_PORT = os.getenv("COCKPIT_SERIAL_PORT", "")
     SERIAL_BAUDRATE = int(os.getenv("COCKPIT_SERIAL_BAUDRATE", "115200"))
 
+    # ESP32 DevKit HTTP Servo & Telemetry IP (optional separate Wi-Fi IP)
+    ESP32_DEVKIT_IP = os.getenv("ESP32_DEVKIT_IP", "")
+
     # ESP32 UDP Telemetry
     UDP_HOST = os.getenv("COCKPIT_UDP_HOST", "0.0.0.0")
     UDP_PORT = int(os.getenv("COCKPIT_UDP_PORT", "4210"))
@@ -40,7 +43,7 @@ class Config:
     CAMERA_WIDTH = int(os.getenv("COCKPIT_CAMERA_WIDTH", "640"))
     CAMERA_HEIGHT = int(os.getenv("COCKPIT_CAMERA_HEIGHT", "480"))
     CAMERA_FPS = int(os.getenv("COCKPIT_CAMERA_FPS", "30"))
-    CAMERA_IP = os.getenv("CAMERA_IP", "10.159.217.26")
+    CAMERA_IP = os.getenv("CAMERA_IP", "10.236.169.26")
     CAMERA_STREAM_PORT = int(os.getenv("CAMERA_STREAM_PORT", "81"))
     CAMERA_BASE_URL = os.getenv("CAMERA_BASE_URL", f"http://{CAMERA_IP}")
     CAMERA_STREAM_URL = os.getenv(

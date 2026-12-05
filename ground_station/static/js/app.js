@@ -274,20 +274,21 @@ window.CockpitApp = {
 
     setVal("dmCommMode", res.comm_mode || "USB_SERIAL");
     setVal("dmUdpPort", net.udp_port || 4210);
-    setVal("dmCamIp", cam.camera_ip || "10.159.217.26");
+    setVal("dmCamIp", cam.camera_ip || "10.236.169.26");
     setVal("dmCamPort", cam.stream_port || 81);
-    setVal("dmCamUrl", cam.esp32_cam_url || "http://10.159.217.26:81/stream");
+    setVal("dmCamUrl", cam.esp32_cam_url || "http://10.236.169.26:81/stream");
 
     setVal("setCommMode", res.comm_mode || "USB_SERIAL");
     setVal("setUdpPort", net.udp_port || 4210);
     setVal("setTimeoutSec", net.esp32_timeout_sec || 3.0);
+    setVal("setEsp32DevkitIp", res.servo?.esp32_ip || "");
     setVal("setHistorySize", net.history_size || 300);
 
     setVal("setCamSource", cam.source_type || "esp32cam");
     setVal("setCamIndex", cam.camera_index ?? 0);
-    setVal("setCamIp", cam.camera_ip || "10.159.217.26");
+    setVal("setCamIp", cam.camera_ip || "10.236.169.26");
     setVal("setCamPort", cam.stream_port || 81);
-    setVal("setEsp32CamUrl", cam.esp32_cam_url || "http://10.159.217.26:81/stream");
+    setVal("setEsp32CamUrl", cam.esp32_cam_url || "http://10.236.169.26:81/stream");
     setVal("setCamTimeout", cam.connect_timeout || 4.0);
     const setAutoRec = document.getElementById("setCamAutoReconnect");
     if (setAutoRec) setAutoRec.checked = cam.auto_reconnect !== false;
@@ -332,6 +333,7 @@ window.CockpitApp = {
     window.CockpitCamera?.applyStatus(res.camera, res.cam_serial);
     window.CockpitDetection?.applyStatus(res.detection);
     window.CockpitTracking?.applyStatus(res.tracking);
+    window.CockpitTracking?.applyServoStatus(res.servo);
     this.updateTopAiPill(res.detection, res.tracking);
     this.applySystemResources(res.system, res.history_size);
   },
@@ -380,6 +382,9 @@ window.CockpitApp = {
     });
     this.socket.on("tracking_update", (trk) => {
       window.CockpitTracking?.applyStatus(trk);
+    });
+    this.socket.on("servo_update", (servo) => {
+      window.CockpitTracking?.applyServoStatus(servo);
     });
     this.socket.on("event_log", (ev) => {
       this.appendOverviewEvent(ev);
@@ -525,6 +530,7 @@ window.CockpitApp = {
         comm_mode: document.getElementById("setCommMode")?.value,
         udp_port: Number(document.getElementById("setUdpPort")?.value || 4210),
         esp32_timeout_sec: Number(document.getElementById("setTimeoutSec")?.value || 3.0),
+        esp32_devkit_ip: document.getElementById("setEsp32DevkitIp")?.value?.trim() || "",
         history_size: Number(document.getElementById("setHistorySize")?.value || 300),
         camera_source: document.getElementById("setCamSource")?.value,
         camera_index: Number(document.getElementById("setCamIndex")?.value || 0),

@@ -262,6 +262,14 @@ window.CockpitMissionsDiag = {
     setT("diagUdp", hw.udp?.running ? `LISTENING :${hw.udp.port}` : "STOPPED");
     setT("diagCamUsb", csm.connected ? `CONNECTED (${csm.port})` : "DISCONNECTED");
     setT("diagCamWifi", `${cam.status || "DISCONNECTED"} (${cam.actual_fps || 0} FPS)`);
+    setT("diagCamIp", cam.camera_ip || "--");
+    setT(
+      "diagCamReach",
+      cam.http_reachable === true ? "REACHABLE" : cam.http_reachable === false ? "UNREACHABLE" : "NOT TESTED"
+    );
+    setT("diagCamLastConn", cam.last_connected_at || "--");
+    setT("diagCamLastFail", cam.last_failure || "None");
+    setT("diagCamStats", `${cam.reconnect_attempts ?? 0} / ${cam.startup_ms != null ? `${cam.startup_ms} ms` : "-- ms"}`);
     const lockEntries = Object.entries(reserved).map(([p, owner]) => `${p}→${owner}`);
     setT("diagComLocks", lockEntries.length ? lockEntries.join(", ") : "None");
 
@@ -394,6 +402,13 @@ window.CockpitMissionsDiag = {
     });
 
     document.getElementById("btnRefreshDiag")?.addEventListener("click", () => this.loadDiagnostics());
+    document.getElementById("btnDiagTestCam")?.addEventListener("click", async () => {
+      app.toast("Testing ESP32-CAM HTTP reachability...", "info");
+      const res = await app.api("/api/camera/test", { method: "POST", body: JSON.stringify({}) });
+      app.toast(res.message || res.error, res.ok ? "success" : "error");
+      this.loadDiagnostics();
+      app.fetchStatus();
+    });
     document.getElementById("btnDmRefreshLocks")?.addEventListener("click", () => {
       app.refreshSerialPorts();
       this.loadDiagnostics();
