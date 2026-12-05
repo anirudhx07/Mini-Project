@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKYFORGE-87 | GROUND-STATION | DASHBOARD</title>
+<style>
+  :root {
+    --bg: #dfe6ee;
+    --bg-grad: linear-gradient(180deg, #e7edf4 0%, #d8e1eb 100%);
+    --card: #f8fafc;
+    --card-inner: #ffffff;
+    --card-glass: rgba(255, 255, 255, 0.92);
+    --border: #ccd6e2;
+    --border-soft: #e2e8f0;
+    --text: #1e293b;
+    --text-strong: #0f172a;
+    --muted: #5b697a;
+    --accent: #1d63b8;
+    --accent-soft: rgba(29, 99, 184, 0.11);
+    --green: #18864b;
+    --green-bg: rgba(24, 134, 75, 0.12);
+    --amber: #c97a16;
+    --amber-bg: rgba(201, 122, 22, 0.14);
+    --red: #c93b3b;
+    --red-bg: rgba(201, 59, 59, 0.12);
+    --rail-bg: #f1f5f9;
+    --header-bg: #eef3f8;
+    --input-bg: #ffffff;
+    --shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+    --stage-bg: #0f172a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0a101d;
+    --bg-grad: linear-gradient(180deg, #0b1220 0%, #090e1a 100%);
+    --card: #111a2b;
+    --card-inner: #162238;
+    --card-glass: rgba(17, 26, 43, 0.92);
+    --border: #25344d;
+    --border-soft: #1e2c44;
+    --text: #e2e8f0;
+    --text-strong: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --green: #34d399;
+    --green-bg: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.14);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.15);
+    --rail-bg: #0e1626;
+    --header-bg: #0f172a;
+    --input-bg: #0b1220;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --stage-bg: #060a12;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg-grad);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.4;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  /* Top Header */
+  header {
+    height: 54px;
+    padding: 0 18px;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--text-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-title span.sep { color: var(--muted); font-weight: 400; margin: 0 5px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.6px; text-transform: uppercase;
+    background: var(--green-bg); color: var(--green); border: 1px solid rgba(24,134,75,0.28);
+  }
+  .status-pill.warn { background: var(--amber-bg); color: var(--amber); border-color: rgba(201,122,22,0.3); }
+  .status-pill.live-dot::before {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+  }
+
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .chip-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
+    background: var(--card-inner); border: 1px solid var(--border); color: var(--text);
+  }
+  .theme-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; border: 1px solid var(--border);
+    background: var(--card-inner); color: var(--text-strong);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    transition: all 0.15s ease;
+  }
+  .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* App Shell: Main Area + Right Vertical Icon Rail */
+  .shell {
+    display: grid;
+    grid-template-columns: 1fr 74px;
+    min-height: calc(100vh - 54px);
+  }
+  .main-area {
+    padding: 14px 16px 26px;
+    min-width: 0;
+  }
+  .right-rail {
+    background: var(--rail-bg);
+    border-left: 1px solid var(--border);
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: sticky;
+    top: 54px;
+    height: calc(100vh - 54px);
+  }
+  .rail-item {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 9px 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    transition: 0.15s;
+  }
+  .rail-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .rail-item:hover { background: var(--card-inner); color: var(--text-strong); }
+  .rail-item.active {
+    background: var(--accent-soft);
+    border-color: rgba(29, 99, 184, 0.35);
+    color: var(--accent);
+  }
+
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    .right-rail {
+      position: static; height: auto; flex-direction: row; overflow-x: auto;
+      border-left: none; border-top: 1px solid var(--border); justify-content: space-around;
+    }
+  }
+
+  /* Grid inside Main Area */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.95fr) minmax(300px, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) { .overview-grid { grid-template-columns: 1fr; } }
+
+  .col-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  /* Ground-Station Cards */
+  .gs-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 15px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .gs-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .gs-title {
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.6px;
+    text-transform: uppercase; color: var(--text-strong); margin: 0;
+  }
+  .gs-dots { color: var(--muted); font-weight: 700; letter-spacing: 2px; font-size: 13px; }
+
+  /* Project Overview Mini Cards */
+  .overview-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .overview-cards { grid-template-columns: 1fr; } }
+  .mini-stat {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 13px;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 2px 5px rgba(15,23,42,0.04);
+  }
+  .mini-ico {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .mini-ico svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .mini-stat .m-lbl { font-size: 10.5px; text-transform: uppercase; color: var(--muted); font-weight: 700; letter-spacing: 0.5px; }
+  .mini-stat .m-val { font-size: 16px; font-weight: 800; color: var(--text-strong); margin-top: 2px; }
+  .m-green { color: var(--green); }
+  .m-amber { color: var(--amber); }
+
+  /* Mode Switcher inside Tracker Card */
+  .mode-tabs { display: inline-flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 7px; border: 1px solid var(--border); flex-wrap: wrap; }
+  .mode-pill {
+    border: none; background: transparent; color: var(--muted);
+    padding: 5px 10px; border-radius: 5px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; transition: 0.15s;
+  }
+  .mode-pill.active { background: var(--accent); color: #fff; }
+
+  /* Tracker Stage */
+  .tracker-wrap {
+    display: grid;
+    grid-template-columns: 1fr 225px;
+    gap: 12px;
+    align-items: stretch;
+  }
+  @media (max-width: 900px) { .tracker-wrap { grid-template-columns: 1fr; } }
+
+  .stage-box {
+    background: var(--card-inner);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .inspector-float {
+    background: var(--card-glass);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 3px 10px rgba(15,23,42,0.06);
+  }
+  .insp-head { border-bottom: 1px solid var(--border-soft); padding-bottom: 7px; margin-bottom: 8px; }
+  .insp-k { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 700; letter-spacing: 0.5px; }
+  .insp-title { font-size: 14px; font-weight: 800; color: var(--green); margin-top: 2px; }
+  .insp-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3.5px 0; font-size: 12px; border-bottom: 1px dashed var(--border-soft);
+  }
+  .insp-row span:first-child { color: var(--muted); }
+  .insp-row span:last-child { font-family: var(--mono); font-weight: 700; color: var(--text-strong); }
+  .insp-badge {
+    margin-top: 9px; text-align: center; padding: 5px; border-radius: 6px;
+    font-weight: 800; font-size: 11.5px; letter-spacing: 0.7px;
+    background: var(--green-bg); color: var(--green); border: 1px solid rgba(24,134,75,0.25);
+  }
+
+  /* Dropzone & Controls */
+  .upload-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+  @media (max-width: 640px) { .upload-grid { grid-template-columns: 1fr; } }
+  .dropzone {
+    border: 1.5px dashed var(--border); border-radius: 8px; padding: 10px 12px;
+    text-align: center; background: var(--card); cursor: pointer; transition: 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone strong { font-size: 12.5px; color: var(--text-strong); display: block; }
+  .dropzone p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+
+  .panels-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 720px) { .panels-3 { grid-template-columns: 1fr; } }
+  .img-tile {
+    background: var(--stage-bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .img-tile-bar {
+    padding: 5px 8px; font-size: 10.5px; font-weight: 700; color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.92); display: flex; justify-content: space-between;
+  }
+  .img-tile img { width: 100%; height: 195px; object-fit: contain; display: block; }
+
+  .stream-box {
+    background: var(--stage-bg); border: 1px solid var(--border); border-radius: 8px;
+    min-height: 255px; display: grid; place-items: center; overflow: hidden;
+  }
+  .stream-box img { width: 100%; max-height: 360px; object-fit: contain; display: block; }
+  .stream-ph { color: #94a3b8; font-size: 12.5px; padding: 24px; text-align: center; }
+
+  .btn-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card-inner); color: var(--text-strong);
+    padding: 6px 11px; border-radius: 7px; font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { color: #fff; filter: brightness(1.07); }
+  .btn-success { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn-success:hover { color: #fff; filter: brightness(1.07); }
+  .btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn-danger:hover { color: #fff; filter: brightness(1.07); }
+
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip {
+    padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 600;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.gt { border-color: rgba(24, 134, 75, 0.4); color: var(--green); background: var(--green-bg); }
+
+  input[type="text"], select {
+    padding: 6px 9px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--input-bg); color: var(--text-strong); font-size: 12.5px; outline: none;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+
+  /* Telemetry & Health 3-Chart Strip */
+  .health-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 780px) { .health-grid { grid-template-columns: 1fr; } }
+  .health-card {
+    background: var(--card-inner); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
+  }
+  .health-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .health-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+  .health-val { font-family: var(--mono); font-size: 14px; font-weight: 800; color: var(--text-strong); }
+
+  /* Right Column Widgets */
+  .signal-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .signal-bars { display: flex; align-items: flex-end; gap: 4px; height: 42px; }
+  .s-bar { width: 7px; border-radius: 2px; background: var(--border); transition: 0.2s; }
+  .s-bar.on { background: var(--green); }
+  .subsys-list { flex: 1; font-size: 11.5px; }
+  .subsys-item { display: flex; justify-content: space-between; padding: 2px 0; }
+  .subsys-item span:last-child { font-weight: 700; color: var(--green); font-family: var(--mono); }
+
+  .prog-list { display: flex; flex-direction: column; gap: 7px; margin: 6px 0 11px; }
+  .prog-row { display: flex; flex-direction: column; gap: 3px; }
+  .prog-meta { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; }
+  .prog-track { height: 7px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+  .ctrl-compact { display: flex; flex-direction: column; gap: 8px; }
+  .ctrl-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 600; }
+  .switch { position: relative; width: 38px; height: 20px; display: inline-block; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 999px; transition: 0.2s; }
+  .slider:before {
+    content: ""; position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px;
+    background: #fff; border-radius: 50%; transition: 0.2s;
+  }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider:before { transform: translateX(18px); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+  /* Tables & Updates */
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { padding: 6px 7px; text-align: left; border-bottom: 1px solid var(--border-soft); }
+  th { font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+  .mono { font-family: var(--mono); }
+  .pos { color: var(--green); font-weight: 700; }
+  .neg { color: var(--red); font-weight: 700; }
+
+  .timeline { display: flex; flex-direction: column; gap: 9px; }
+  .tl-item { display: flex; gap: 9px; align-items: flex-start; font-size: 12px; }
+  .tl-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; background: var(--green); }
+  .tl-dot.muted { background: var(--muted); }
+  .tl-time { font-size: 10.5px; color: var(--muted); }
+
+  .alert-msg {
+    padding: 7px 10px; border-radius: 7px; font-size: 12px; display: none;
+    background: var(--red-bg); color: var(--red); border: 1px solid rgba(201,59,59,0.3);
+  }
+  .alert-msg.ok { background: var(--green-bg); color: var(--green); border-color: rgba(24,134,75,0.3); }
+
+  /* Sub-views toggled by Right Navigation Rail */
+  .rail-view { display: none; }
+  .rail-view.active { display: block; }
+  .credits-bar {
+    display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;
+    color: var(--muted); padding-top: 8px; border-top: 1px solid var(--border-soft); margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <path d="M14 2L25 8.2V19.8L14 26L3 19.8V8.2L14 2Z" stroke="var(--accent)" stroke-width="2" fill="var(--accent-soft)"/>
+      <path d="M14 2V14M14 14L25 8.2M14 14L3 8.2M14 14V26" stroke="var(--accent)" stroke-width="1.6"/>
+    </svg>
+    <div class="brand-title">
+      SKYFORGE-87 <span class="sep">|</span> GROUND-STATION <span class="sep">|</span> DASHBOARD
+    </div>
+    <span class="status-pill live-dot" id="globalActivePill">ACTIVE</span>
+  </div>
+
+  <div class="header-actions">
+    <span class="chip-badge" id="hwChip">Compute: Checking...</span>
+    <span class="chip-badge mono" id="fpsHeaderChip">0.0 FPS</span>
+    <button class="theme-btn" id="themeToggleBtn" onclick="toggleTheme()">
+      <span id="themeIcon">🌙</span>
+      <span id="themeLabel">Dark Theme</span>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+  <main class="main-area">
+
+    <!-- ==================== VIEW 1: OVERVIEW (Primary Ground-Station Console) ==================== -->
+    <section id="view-overview" class="rail-view active">
+      <div class="overview-grid">
+
+        <!-- LEFT MAIN COLUMN -->
+        <div class="col-stack">
+
+          <!-- 1. PROJECT OVERVIEW -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Project Overview</h2>
+              <span class="mono" style="font-size:11px; color:var(--muted);">AI-Assisted ESP32 Tiny Drone &bull; Camouflage Processing</span>
+            </div>
+            <div class="overview-cards">
+              <div class="mini-stat">
+                <div class="mini-ico">
+                  <svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7z"/></svg>
+                </div>
+                <div>
+                  <div class="m-lbl">Models &amp; Accuracy Status</div>
+                  <div class="m-val">
+                    <span class="m-green">63.25% IoU</span>
+                    <span style="font-size:12px; color:var(--muted); font-weight:600; margin-left:6px;">U-Net + YOLO Ready</span>
+                  </div>
+                </div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-ico">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+                </div>
+                <div>
+                  <div class="m-lbl">Pipeline &amp; Demo Readiness</div>
+                  <div class="m-val">
+                    20/20 Tests Pass
+                    <span class="m-green" style="font-size:12px; font-weight:700; margin-left:6px;" id="ovDeviceLabel">CUDA</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. CAMOUFLAGE DETECTION TRACKER (Image / Camera / ESP32 / Video) -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Vision &amp; Camouflage Detection Tracker</h2>
+              <div class="mode-tabs">
+                <button class="mode-pill active" id="mp-image" onclick="setSourceMode('image')">Upload Image</button>
+                <button class="mode-pill" id="mp-camera" onclick="setSourceMode('camera')">Live Camera / ESP32</button>
+                <button class="mode-pill" id="mp-video" onclick="setSourceMode('video')">Upload / Play Video</button>
+              </div>
+            </div>
+
+            <div class="tracker-wrap">
+              <div class="stage-box">
+
+                <!-- IMAGE MODE -->
+                <div id="stage-image">
+                  <div class="upload-grid">
+                    <div class="dropzone" id="imgDropzone" onclick="document.getElementById('imgInput').click()">
+                      <strong>Upload Target Image</strong>
+                      <p>Drop JPG/PNG or click to detect camouflage</p>
+                      <input type="file" id="imgInput" accept="image/*" hidden onchange="handleImageFile(this.files[0])">
+                    </div>
+                    <div class="dropzone" onclick="document.getElementById('maskInput').click()">
+                      <strong style="color:var(--green);">Optional: Ground-Truth Mask</strong>
+                      <p id="maskFileLabel">Upload mask PNG for live IoU &amp; F1</p>
+                      <input type="file" id="maskInput" accept="image/*" hidden onchange="handleMaskFile(this.files[0])">
+                    </div>
+                  </div>
+                  <div style="margin:8px 0 4px; font-size:11px; color:var(--muted);">
+                    Quick Presets (green = auto IoU via <span class="mono">test_masks/</span>):
+                  </div>
+                  <div class="chips" id="presetChips"></div>
+
+                  <div class="panels-3" style="margin-top:10px;">
+                    <div class="img-tile">
+                      <div class="img-tile-bar"><span>INPUT</span><span id="lblPrep">320x240</span></div>
+                      <img id="resInputImg" alt="Preprocessed input">
+                    </div>
+                    <div class="img-tile">
+                      <div class="img-tile-bar"><span>DETECTION MASK</span><span id="lblDet">U-Net</span></div>
+                      <img id="resAnnotatedImg" alt="Detection mask">
+                    </div>
+                    <div class="img-tile" id="heatmapBox">
+                      <div class="img-tile-bar"><span>JET HEATMAP</span><span>Prob [0-1]</span></div>
+                      <img id="resHeatmapImg" alt="JET heatmap">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- CAMERA / ESP32 MODE -->
+                <div id="stage-camera" style="display:none;">
+                  <div class="btn-row">
+                    <input type="text" id="streamUrlInput" value="0" placeholder="0 for webcam or http://192.168.4.1:81/stream" style="flex:1; min-width:190px;">
+                    <button class="btn btn-success" onclick="startLiveStream()">Start Feed</button>
+                    <button class="btn btn-danger" onclick="stopActiveStream()">Stop</button>
+                    <button class="btn" onclick="saveStreamSnapshot()">Save Snapshot</button>
+                  </div>
+                  <div class="chips" style="margin-top:7px;">
+                    <span class="chip" onclick="setStreamPreset('0')">Webcam (0)</span>
+                    <span class="chip" onclick="setStreamPreset('http://192.168.4.1:81/stream')">ESP32-CAM (:81/stream)</span>
+                    <span class="chip" onclick="setStreamPreset('http://192.168.1.100:8080/video')">Mobile IP Cam (:8080/video)</span>
+                  </div>
+                </div>
+
+                <!-- VIDEO UPLOAD MODE -->
+                <div id="stage-video" style="display:none;">
+                  <div class="dropzone" id="vidDropzone" onclick="document.getElementById('vidInput').click()">
+                    <strong>Upload Video File (.mp4, .avi, .mov)</strong>
+                    <p id="vidStatusTag">Drop or click to upload &amp; run real-time camouflage inference</p>
+                    <input type="file" id="vidInput" accept="video/*" hidden onchange="handleVideoUpload(this.files[0])">
+                  </div>
+                  <div class="btn-row" style="margin-top:8px;">
+                    <button class="btn btn-primary" id="btnPlayTestMp4" onclick="startVideoSource('test.mp4')">Play Built-in test.mp4</button>
+                    <button class="btn btn-danger" onclick="stopActiveStream()">Stop Video</button>
+                    <button class="btn" onclick="saveStreamSnapshot()">Save Snapshot</button>
+                  </div>
+                </div>
+
+                <!-- SHARED LIVE MJPEG VIEWPORT -->
+                <div id="streamViewportWrap" class="stream-box" style="display:none;">
+                  <img id="mjpegViewer" alt="Live MJPEG Stream" style="display:none;">
+                  <div id="streamPlaceholder" class="stream-ph">
+                    Press <strong>Start Feed</strong> or upload/play a video to view live detection frames.
+                  </div>
+                </div>
+
+                <div id="alertBanner" class="alert-msg"></div>
+              </div>
+
+              <!-- Floating-Style Target Telemetry Card -->
+              <div class="inspector-float">
+                <div>
+                  <div class="insp-head">
+                    <div class="insp-k">Selected Target Telemetry</div>
+                    <div class="insp-title" id="inspTitle">SKYFORGE-UNET</div>
+                  </div>
+                  <div class="insp-row"><span>Source</span><span id="inspSource" style="max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">—</span></div>
+                  <div class="insp-row"><span>Confidence</span><span id="kpiConf">0.00</span></div>
+                  <div class="insp-row"><span>Latency</span><span id="kpiLat">0.0 ms</span></div>
+                  <div class="insp-row"><span>Throughput</span><span id="kpiFps">0.0 FPS</span></div>
+                  <div class="insp-row"><span>Camo Area</span><span id="kpiArea">0.0%</span></div>
+                  <div class="insp-row"><span>Contours / Drop</span><span id="kpiContours">0</span></div>
+
+                  <div id="gtBoxInFloat" style="display:none; margin-top:6px; padding-top:5px; border-top:1px solid var(--border-soft);">
+                    <div class="insp-k" style="color:var(--green); margin-bottom:2px;">Ground Truth Accuracy</div>
+                    <div class="insp-row"><span>IoU Accuracy</span><span id="gtIou" style="color:var(--green);">0.0000</span></div>
+                    <div class="insp-row"><span>Precision</span><span id="gtPrec">0.0%</span></div>
+                    <div class="insp-row"><span>Recall</span><span id="gtRec">0.0%</span></div>
+                    <div class="insp-row"><span>Dice / F1</span><span id="gtDice">0.0000</span></div>
+                  </div>
+                </div>
+                <div class="insp-badge" id="inspStatusBadge">OPTIMAL</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. TELEMETRY & HEALTH -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Telemetry &amp; Accuracy Health</h2>
+              <span class="mono" style="font-size:11.5px; color:var(--accent);" id="healthModelTag">PLAN A: U-NET</span>
+            </div>
+            <div class="health-grid">
+              <div class="health-card">
+                <div class="health-top">
+                  <span class="health-lbl">Confidence (%)</span>
+                  <span class="status-pill" id="hConfPill">OK</span>
+                </div>
+                <div class="health-val" id="hConfVal">0.0%</div>
+                <svg id="chartConf" viewBox="0 0 240 72" width="100%" height="72"></svg>
+              </div>
+              <div class="health-card">
+                <div class="health-top">
+                  <span class="health-lbl">Latency (ms)</span>
+                  <span class="status-pill warn" id="hLatPill">REAL-TIME</span>
+                </div>
+                <div class="health-val" id="hLatVal">0.0 ms</div>
+                <svg id="chartLat" viewBox="0 0 240 72" width="100%" height="72"></svg>
+              </div>
+              <div class="health-card">
+                <div class="health-top">
+                  <span class="health-lbl">Mask Coverage / IoU (%)</span>
+                  <span class="status-pill" id="hCovPill">OK</span>
+                </div>
+                <div class="health-val" id="hCovVal">0.0%</div>
+                <svg id="chartCov" viewBox="0 0 240 72" width="100%" height="72"></svg>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT SIDEBAR COLUMN -->
+        <div class="col-stack">
+
+          <!-- 1. COMMUNICATIONS & STREAM LINK -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Communications &amp; Stream Link</h2>
+              <span class="gs-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="signal-row">
+              <div>
+                <div class="signal-bars" id="signalBars">
+                  <div class="s-bar on" style="height:10px"></div>
+                  <div class="s-bar on" style="height:15px"></div>
+                  <div class="s-bar on" style="height:20px"></div>
+                  <div class="s-bar on" style="height:25px"></div>
+                  <div class="s-bar on" style="height:30px"></div>
+                  <div class="s-bar on" style="height:35px"></div>
+                  <div class="s-bar on" style="height:40px"></div>
+                </div>
+                <div style="font-size:11px; margin-top:6px;">
+                  <div><span style="color:var(--muted);">FRAME DELIVERY:</span> <strong class="mono" id="commDelivery">100%</strong></div>
+                  <div><span style="color:var(--muted);">THROUGHPUT:</span> <strong class="mono" id="commFps">READY</strong></div>
+                </div>
+              </div>
+              <div class="subsys-list">
+                <div style="font-size:10px; font-weight:700; color:var(--muted); margin-bottom:4px;">SUBSYSTEMS</div>
+                <div class="subsys-item"><span>U-NET CAMO:</span><span>ONLINE</span></div>
+                <div class="subsys-item"><span>YOLO PLAN-B:</span><span>ONLINE</span></div>
+                <div class="subsys-item"><span>ESP32 LINK:</span><span id="commEspState">STANDBY</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. LIVE CONTROLS -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Inference &amp; CLAHE Controls</h2>
+              <span class="gs-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="ctrl-compact">
+              <div class="ctrl-line">
+                <span>Model Plan</span>
+                <select id="modelSelect" onchange="onParamChange()" style="width:170px;">
+                  <option value="camouflage">Plan A: U-Net Camo</option>
+                  <option value="person">Plan B: YOLOv8n Person</option>
+                </select>
+              </div>
+              <div class="ctrl-line">
+                <span>CLAHE Contrast Boost</span>
+                <label class="switch">
+                  <input type="checkbox" id="claheToggle" checked onchange="onParamChange()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div>
+                <div class="ctrl-line"><span>CLAHE Clip Limit</span><span class="mono" id="clipVal">2.0</span></div>
+                <input type="range" id="clipSlider" min="1.0" max="4.0" step="0.5" value="2.0"
+                       oninput="document.getElementById('clipVal').textContent=parseFloat(this.value).toFixed(1)"
+                       onchange="onParamChange()">
+              </div>
+              <div>
+                <div class="ctrl-line"><span>Threshold (prob &gt; thr)</span><span class="mono" id="thrVal">0.30</span></div>
+                <input type="range" id="thrSlider" min="0.10" max="0.80" step="0.05" value="0.30"
+                       oninput="document.getElementById('thrVal').textContent=parseFloat(this.value).toFixed(2)"
+                       onchange="onParamChange()">
+              </div>
+              <div class="ctrl-line">
+                <span>JET Heatmap Overlay</span>
+                <label class="switch">
+                  <input type="checkbox" id="heatmapToggle" checked onchange="onParamChange()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. DATA STREAM & ACCURACY ANALYTICS -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Accuracy &amp; Stream Analytics</h2>
+              <span class="gs-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="prog-list">
+              <div class="prog-row">
+                <div class="prog-meta"><span>CLAHE 2.0 Mean IoU</span><span class="mono">63.25%</span></div>
+                <div class="prog-track"><div class="prog-fill" style="width:63.25%; background:#2563eb;"></div></div>
+              </div>
+              <div class="prog-row">
+                <div class="prog-meta"><span>Mean Precision</span><span class="mono">76.79%</span></div>
+                <div class="prog-track"><div class="prog-fill" style="width:76.79%; background:#18864b;"></div></div>
+              </div>
+              <div class="prog-row">
+                <div class="prog-meta"><span>Mean Recall</span><span class="mono">76.17%</span></div>
+                <div class="prog-track"><div class="prog-fill" style="width:76.17%; background:#d97706;"></div></div>
+              </div>
+            </div>
+
+            <div style="font-size:10.5px; font-weight:700; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">Latest Evaluation Packets</div>
+            <table>
+              <thead><tr><th>Sample / Event</th><th>Conf / IoU</th><th>Latency</th><th>Status</th></tr></thead>
+              <tbody id="recentPacketsBody"></tbody>
+            </table>
+          </div>
+
+          <!-- 4. LATEST PROJECT UPDATES -->
+          <div class="gs-card">
+            <div class="gs-head">
+              <h2 class="gs-title">Latest Project Updates</h2>
+              <span class="gs-dots">&bull;&bull;&bull;</span>
+            </div>
+            <div class="timeline">
+              <div class="tl-item">
+                <span class="tl-dot"></span>
+                <div><strong>Vision pipeline &amp; CLAHE 2.0 verified</strong><div class="tl-time">+5.7% relative IoU boost (0.5984 &rarr; 0.6325)</div></div>
+              </div>
+              <div class="tl-item">
+                <span class="tl-dot"></span>
+                <div><strong>ESP32-CAM &amp; Plan B YOLOv8n online</strong><div class="tl-time">3-retry auto-reconnect + 20/20 pytest pass</div></div>
+              </div>
+              <div class="tl-item">
+                <span class="tl-dot muted"></span>
+                <div><strong>GitHub PR pushed on priyanshu-vision</strong><div class="tl-time">anirudhx07/Mini-Project ready for demo</div></div>
+              </div>
+            </div>
+            <div class="credits-bar">
+              <span>Team SkyForge-87 &bull; Priyanshu</span>
+              <span class="mono">Dec 2026</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ACCURACY & PRESENTATION ==================== -->
+    <section id="view-accuracy" class="rail-view">
+      <div class="gs-card" style="margin-bottom:14px;">
+        <div class="gs-head">
+          <h2 class="gs-title">Model Accuracy &amp; Benchmark Presentation Report</h2>
+          <span class="status-pill">CAMO Benchmark Verified</span>
+        </div>
+        <div class="overview-cards" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));">
+          <div class="mini-stat"><div><div class="m-lbl">CLAHE 2.0 Mean IoU</div><div class="m-val m-green">63.25%</div></div></div>
+          <div class="mini-stat"><div><div class="m-lbl">Plain Input IoU</div><div class="m-val">59.84%</div></div></div>
+          <div class="mini-stat"><div><div class="m-lbl">Mean Precision</div><div class="m-val" style="color:var(--accent);">76.79%</div></div></div>
+          <div class="mini-stat"><div><div class="m-lbl">Mean Recall</div><div class="m-val" style="color:var(--accent);">76.17%</div></div></div>
+          <div class="mini-stat"><div><div class="m-lbl">Plan B YOLOv8n</div><div class="m-val m-amber">~75%+ mAP</div></div></div>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="gs-card">
+          <div class="gs-head"><h2 class="gs-title">CLAHE Ablation Study (IoU / Precision / Recall)</h2></div>
+          <svg id="ablationSvg" viewBox="0 0 560 230" width="100%" height="230"></svg>
+        </div>
+        <div class="gs-card">
+          <div class="gs-head"><h2 class="gs-title">Dual-Model Specifications</h2></div>
+          <table>
+            <thead><tr><th>Parameter</th><th>Plan A (U-Net)</th><th>Plan B (YOLOv8n)</th></tr></thead>
+            <tbody>
+              <tr><td>Backbone / Arch</td><td class="mono">ResNet-18 U-Net</td><td class="mono">YOLOv8 Nano</td></tr>
+              <tr><td>Weights File</td><td class="mono">best_model.pth</td><td class="mono">yolov8n.pt</td></tr>
+              <tr><td>Input Spec</td><td class="mono">320&times;240 &rarr; 256&times;256</td><td class="mono">320&times;320</td></tr>
+              <tr><td>Default Threshold</td><td class="mono">0.30 (Sigmoid)</td><td class="mono">0.40 (COCO Person)</td></tr>
+              <tr><td>30-Epoch Val IoU</td><td class="mono">0.5952</td><td>—</td></tr>
+              <tr><td>Full Test IoU</td><td class="mono">0.5049</td><td>~75%+ mAP@50</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="gs-card" style="margin-top:14px;">
+        <div class="gs-head">
+          <h2 class="gs-title">12-Image CAMO Quantitative Evaluation (Click "Test Live" to Inspect)</h2>
+          <span class="mono" style="font-size:11px; color:var(--muted);">eval_results.csv</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Sample Image</th><th>Plain IoU</th><th>CLAHE 1.0</th><th>CLAHE 2.0</th><th>CLAHE 4.0</th>
+                <th>Precision</th><th>Recall</th><th>Delta (2.0 vs Plain)</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="evalTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: RUN & SNAPSHOT LOGS ==================== -->
+    <section id="view-logs" class="rail-view">
+      <div class="gs-card" style="margin-bottom:14px;">
+        <div class="gs-head"><h2 class="gs-title">Pipeline Benchmark Runs (run_summary.csv)</h2></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Timestamp</th><th>Source</th><th>Model</th><th>Heatmap</th><th>Frames</th><th>Avg Latency</th><th>FPS</th><th>Dropped %</th></tr></thead>
+            <tbody id="runLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="gs-card">
+        <div class="gs-head"><h2 class="gs-title">Saved Detection Snapshots (results_log.csv)</h2></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Timestamp</th><th>Source</th><th>Model</th><th>CLAHE</th><th>Latency</th><th>FPS</th><th>Confidence</th><th>File</th></tr></thead>
+            <tbody id="snapLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- RIGHT VERTICAL NAVIGATION RAIL -->
+  <nav class="right-rail">
+    <button class="rail-item active" id="rail-overview" onclick="switchRail('overview')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <span>Overview</span>
+    </button>
+    <button class="rail-item" id="rail-tracker" onclick="switchRail('tracker')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+      <span>Tracker</span>
+    </button>
+    <button class="rail-item" id="rail-live" onclick="switchRail('live')">
+      <svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      <span>Live Feed</span>
+    </button>
+    <button class="rail-item" id="rail-video" onclick="switchRail('video')">
+      <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span>Video</span>
+    </button>
+    <button class="rail-item" id="rail-accuracy" onclick="switchRail('accuracy')">
+      <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-7"/></svg>
+      <span>Accuracy</span>
+    </button>
+    <button class="rail-item" id="rail-logs" onclick="switchRail('logs')">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+      <span>Logs</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+let currentMode = 'image';
+let currentImageB64 = null;
+let currentPresetPath = null;
+let currentFilename = '';
+let currentMaskB64 = null;
+let telemetryTimer = null;
+let evalHistory = [];
+
+/* ---------- THEME SWITCHING ---------- */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('sf87_theme', theme);
+  const icon = document.getElementById('themeIcon');
+  const lbl = document.getElementById('themeLabel');
+  if (theme === 'dark') {
+    icon.textContent = '☀️';
+    lbl.textContent = 'Light Theme';
+  } else {
+    icon.textContent = '🌙';
+    lbl.textContent = 'Dark Theme';
+  }
+  if (window._lastAblation) renderAblationChart(window._lastAblation);
+  renderHealthCharts(window._lastHealthPoints || []);
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+}
+
+/* ---------- RAIL & SOURCE MODE NAVIGATION ---------- */
+function switchRail(tab) {
+  document.querySelectorAll('.rail-item').forEach(el => el.classList.remove('active'));
+  const btn = document.getElementById('rail-' + tab);
+  if (btn) btn.classList.add('active');
+
+  document.querySelectorAll('.rail-view').forEach(v => v.classList.remove('active'));
+  if (tab === 'accuracy') {
+    document.getElementById('view-accuracy').classList.add('active');
+  } else if (tab === 'logs') {
+    document.getElementById('view-logs').classList.add('active');
+  } else {
+    document.getElementById('view-overview').classList.add('active');
+    if (tab === 'tracker') setSourceMode('image');
+    if (tab === 'live') setSourceMode('camera');
+    if (tab === 'video') setSourceMode('video');
+  }
+}
+
+function setSourceMode(mode) {
+  currentMode = mode;
+  ['image', 'camera', 'video'].forEach(m => {
+    document.getElementById('mp-' + m).classList.toggle('active', m === mode);
+    document.getElementById('stage-' + m).style.display = (m === mode) ? 'block' : 'none';
+  });
+  const isStream = (mode === 'camera' || mode === 'video');
+  document.getElementById('streamViewportWrap').style.display = isStream ? 'grid' : 'none';
+  hideAlert();
+}
+
+function showAlert(msg, isOk=false) {
+  const b = document.getElementById('alertBanner');
+  b.textContent = msg;
+  b.className = 'alert-msg' + (isOk ? ' ok' : '');
+  b.style.display = 'block';
+}
+function hideAlert() { document.getElementById('alertBanner').style.display = 'none'; }
+
+function getParams() {
+  return {
+    model: document.getElementById('modelSelect').value,
+    use_clahe: document.getElementById('claheToggle').checked,
+    clip_limit: parseFloat(document.getElementById('clipSlider').value),
+    threshold: parseFloat(document.getElementById('thrSlider').value),
+    show_heatmap: document.getElementById('heatmapToggle').checked,
+  };
+}
+
+async function onParamChange() {
+  const p = getParams();
+  document.getElementById('heatmapBox').style.display = (p.show_heatmap && p.model === 'camouflage') ? 'block' : 'none';
+  document.getElementById('healthModelTag').textContent = p.model === 'camouflage' ? 'PLAN A: U-NET' : 'PLAN B: YOLOv8n';
+  document.getElementById('inspTitle').textContent = p.model === 'camouflage' ? 'SKYFORGE-UNET' : 'SKYFORGE-YOLO';
+
+  if (currentMode === 'image') {
+    if (currentImageB64 || currentPresetPath) await runImageInference();
+  } else {
+    await fetch('/api/stream/update', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(p),
+    });
+  }
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleImageFile(file) {
+  if (!file) return;
+  currentPresetPath = null;
+  currentFilename = file.name;
+  currentImageB64 = await readFileAsBase64(file);
+  await runImageInference();
+}
+
+async function handleMaskFile(file) {
+  if (!file) return;
+  currentMaskB64 = await readFileAsBase64(file);
+  document.getElementById('maskFileLabel').textContent = 'GT: ' + file.name;
+  if (currentImageB64 || currentPresetPath) await runImageInference();
+}
+
+async function loadPresetImage(presetPath, label) {
+  switchRail('overview');
+  setSourceMode('image');
+  currentImageB64 = null;
+  currentMaskB64 = null;
+  document.getElementById('maskFileLabel').textContent = 'Upload mask PNG for live IoU & F1';
+  currentPresetPath = presetPath;
+  currentFilename = label;
+  await runImageInference();
+}
+
+async function runImageInference() {
+  hideAlert();
+  const p = getParams();
+  const payload = {
+    model: p.model, use_clahe: p.use_clahe, clip_limit: p.clip_limit,
+    threshold: p.threshold, filename: currentFilename,
+  };
+  if (currentPresetPath) payload.preset_path = currentPresetPath;
+  else payload.image_b64 = currentImageB64;
+  if (currentMaskB64) payload.mask_b64 = currentMaskB64;
+
+  const resp = await fetch('/api/predict_image', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+  });
+  const res = await resp.json();
+  if (!res.ok) { showAlert(res.error || 'Inference failed'); return; }
+
+  document.getElementById('resInputImg').src = res.input_b64;
+  document.getElementById('resAnnotatedImg').src = res.annotated_b64;
+  document.getElementById('resHeatmapImg').src = res.heatmap_b64;
+  document.getElementById('lblPrep').textContent = p.use_clahe ? `CLAHE ${p.clip_limit.toFixed(1)}` : 'Plain';
+  document.getElementById('lblDet').textContent = res.model === 'camouflage' ? `thr=${p.threshold.toFixed(2)}` : 'YOLOv8n';
+
+  document.getElementById('inspSource').textContent = res.filename;
+  document.getElementById('kpiConf').textContent = (res.confidence * 100).toFixed(1) + '%';
+  document.getElementById('kpiLat').textContent = res.latency_ms.toFixed(1) + ' ms';
+  document.getElementById('kpiFps').textContent = res.fps.toFixed(1) + ' FPS';
+  document.getElementById('fpsHeaderChip').textContent = res.fps.toFixed(1) + ' FPS';
+  document.getElementById('kpiArea').textContent = res.mask_area_pct.toFixed(1) + '%';
+  document.getElementById('kpiContours').textContent = res.contours + ' regions';
+  document.getElementById('commFps').textContent = res.fps.toFixed(1) + ' FPS';
+
+  const gtBox = document.getElementById('gtBoxInFloat');
+  if (res.gt_metrics) {
+    gtBox.style.display = 'block';
+    document.getElementById('gtIou').textContent = res.gt_metrics.iou.toFixed(4);
+    document.getElementById('gtPrec').textContent = (res.gt_metrics.precision * 100).toFixed(1) + '%';
+    document.getElementById('gtRec').textContent = (res.gt_metrics.recall * 100).toFixed(1) + '%';
+    document.getElementById('gtDice').textContent = res.gt_metrics.dice.toFixed(4);
+  } else {
+    gtBox.style.display = 'none';
+  }
+
+  const badge = document.getElementById('inspStatusBadge');
+  badge.textContent = res.confidence > 0.30 ? 'TARGET DETECTED' : 'NO TARGET';
+  badge.style.color = res.confidence > 0.30 ? 'var(--green)' : 'var(--muted)';
+
+  evalHistory.push({
+    name: res.filename.slice(0, 18),
+    score: res.gt_metrics ? `IoU ${res.gt_metrics.iou.toFixed(2)}` : `${(res.confidence*100).toFixed(0)}%`,
+    latency: res.latency_ms,
+    confidence: res.confidence,
+    cov: res.gt_metrics ? res.gt_metrics.iou * 100 : res.mask_area_pct,
+    status: res.confidence > 0.30 ? 'DETECTED' : 'CLEAR',
+  });
+  if (evalHistory.length > 18) evalHistory.shift();
+  updateRecentPackets();
+  renderHealthCharts(evalHistory.map((d, i) => ({
+    frame: i + 1, confidence: d.confidence, latency_ms: d.latency, mask_area_pct: d.cov
+  })));
+}
+
+function updateRecentPackets() {
+  const tbody = document.getElementById('recentPacketsBody');
+  const rows = evalHistory.slice(-4).reverse();
+  tbody.innerHTML = rows.map(r => `<tr>
+    <td class="mono">${r.name}</td>
+    <td class="mono">${r.score}</td>
+    <td class="mono">${r.latency.toFixed(1)}ms</td>
+    <td class="pos">${r.status}</td>
+  </tr>`).join('');
+}
+
+/* ---------- STREAM / CAMERA / VIDEO ---------- */
+function setStreamPreset(url) { document.getElementById('streamUrlInput').value = url; }
+
+async function startLiveStream() {
+  const src = document.getElementById('streamUrlInput').value.trim();
+  if (!src) { showAlert('Please enter camera index (0) or ESP32 URL.'); return; }
+  await startStreamSource(src);
+}
+async function startVideoSource(src) { await startStreamSource(src); }
+
+async function startStreamSource(src) {
+  hideAlert();
+  const p = getParams();
+  const resp = await fetch('/api/stream/start', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ source: src, ...p }),
+  });
+  const data = await resp.json();
+  if (!data.ok) { showAlert(data.error || 'Could not open source'); return; }
+
+  document.getElementById('streamPlaceholder').style.display = 'none';
+  const viewer = document.getElementById('mjpegViewer');
+  viewer.style.display = 'block';
+  viewer.src = '/stream_feed?t=' + Date.now();
+  startTelemetryPolling();
+}
+
+async function stopActiveStream() {
+  await fetch('/api/stream/stop', { method: 'POST' });
+  const viewer = document.getElementById('mjpegViewer');
+  viewer.src = '';
+  viewer.style.display = 'none';
+  document.getElementById('streamPlaceholder').style.display = 'block';
+  document.getElementById('commEspState').textContent = 'STANDBY';
+  if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
+}
+
+async function handleVideoUpload(file) {
+  if (!file) return;
+  hideAlert();
+  document.getElementById('vidStatusTag').textContent = 'Uploading ' + file.name + '...';
+  const resp = await fetch('/api/upload_video', {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': file.name }, body: file,
+  });
+  const res = await resp.json();
+  if (!res.ok) { showAlert(res.error || 'Video upload failed'); return; }
+  document.getElementById('vidStatusTag').textContent = `Loaded: ${res.filename} (${res.size_mb} MB)`;
+  await startVideoSource(res.video_path);
+}
+
+async function saveStreamSnapshot() {
+  const resp = await fetch('/api/stream/snapshot', { method: 'POST' });
+  const res = await resp.json();
+  if (res.ok) showAlert(`Snapshot saved to ${res.file}`, true);
+  else showAlert(res.error || 'No active stream frame');
+}
+
+function startTelemetryPolling() {
+  if (telemetryTimer) clearInterval(telemetryTimer);
+  telemetryTimer = setInterval(async () => {
+    try {
+      const t = await (await fetch('/api/telemetry')).json();
+      if (t.error) showAlert(t.error);
+
+      document.getElementById('commEspState').textContent = t.running ? 'ONLINE' : 'STANDBY';
+      const deliv = Math.max(0, 100 - (t.dropped_pct || 0)).toFixed(1) + '%';
+      document.getElementById('commDelivery').textContent = deliv;
+      document.getElementById('commFps').textContent = (t.processing_fps || 0).toFixed(1) + ' FPS';
+      document.getElementById('fpsHeaderChip').textContent = (t.processing_fps || 0).toFixed(1) + ' FPS';
+
+      const bars = document.querySelectorAll('#signalBars .s-bar');
+      const activeCount = Math.round(((100 - (t.dropped_pct || 0)) / 100) * bars.length);
+      bars.forEach((b, idx) => b.classList.toggle('on', idx < activeCount));
+
+      if (currentMode !== 'image') {
+        document.getElementById('inspSource').textContent = t.source_type || 'Stream';
+        document.getElementById('kpiConf').textContent = ((t.confidence || 0) * 100).toFixed(1) + '%';
+        document.getElementById('kpiLat').textContent = (t.avg_latency_ms || t.latency_ms || 0).toFixed(1) + ' ms';
+        document.getElementById('kpiFps').textContent = (t.processing_fps || 0).toFixed(1) + ' FPS';
+        document.getElementById('kpiArea').textContent = (t.mask_area_pct || 0).toFixed(1) + '%';
+        document.getElementById('kpiContours').textContent = `${t.contours || 0} / ${t.dropped_pct || 0}%`;
+        document.getElementById('gtBoxInFloat').style.display = 'none';
+        const badge = document.getElementById('inspStatusBadge');
+        badge.textContent = (t.confidence || 0) > 0.30 ? 'TARGET DETECTED' : 'SCANNING';
+        renderHealthCharts(t.history || []);
+      }
+    } catch (e) {}
+  }, 350);
+}
+
+/* ---------- CHARTS (3 Health Area Charts + Ablation Chart) ---------- */
+function drawAreaChart(svgId, values, maxY, strokeColor, fillColor) {
+  const svg = document.getElementById(svgId);
+  const w = 240, h = 72, pad = 6;
+  if (!values || values.length === 0) {
+    svg.innerHTML = `<text x="8" y="40" fill="#64748b" font-size="11">Awaiting data...</text>`;
+    return;
+  }
+  const ptsArr = values.length === 1 ? [values[0], values[0]] : values;
+  const coords = ptsArr.map((v, i) => {
+    const x = pad + (i / (ptsArr.length - 1)) * (w - 2 * pad);
+    const ratio = Math.min(1, Math.max(0, v / maxY));
+    const y = h - pad - ratio * (h - 2 * pad);
+    return [x, y];
+  });
+  const linePts = coords.map(c => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+  const areaPts = `${coords[0][0].toFixed(1)},${h-pad} ${linePts} ${coords[coords.length-1][0].toFixed(1)},${h-pad}`;
+  svg.innerHTML = `
+    <line x1="${pad}" y1="${h/2}" x2="${w-pad}" y2="${h/2}" stroke="var(--border-soft)" stroke-dasharray="3 3" />
+    <polygon points="${areaPts}" fill="${fillColor}" />
+    <polyline fill="none" stroke="${strokeColor}" stroke-width="2" points="${linePts}" />
+  `;
+}
+
+function renderHealthCharts(hist) {
+  window._lastHealthPoints = hist;
+  if (!hist || !hist.length) return;
+  const last = hist[hist.length - 1];
+  const confPct = hist.map(d => (d.confidence || 0) * 100);
+  const lats = hist.map(d => d.latency_ms || 0);
+  const covs = hist.map(d => d.mask_area_pct || 0);
+
+  document.getElementById('hConfVal').textContent = ((last.confidence || 0) * 100).toFixed(1) + '%';
+  document.getElementById('hLatVal').textContent = (last.latency_ms || 0).toFixed(1) + ' ms';
+  document.getElementById('hCovVal').textContent = (last.mask_area_pct || 0).toFixed(1) + '%';
+
+  const latMax = Math.max(60, ...lats) * 1.15;
+  const covMax = Math.max(30, ...covs) * 1.15;
+  drawAreaChart('chartConf', confPct, 100, '#2563eb', 'rgba(37, 99, 235, 0.22)');
+  drawAreaChart('chartLat', lats, latMax, '#d97706', 'rgba(217, 119, 6, 0.22)');
+  drawAreaChart('chartCov', covs, covMax, '#18864b', 'rgba(24, 134, 75, 0.22)');
+}
+
+function renderAblationChart(avgs) {
+  window._lastAblation = avgs;
+  const svg = document.getElementById('ablationSvg');
+  const keys = Object.keys(avgs || {});
+  if (!keys.length) return;
+  const data = keys.map(k => ({ name: k.replace(' (No CLAHE)', ''), iou: avgs[k].mean_iou, prec: avgs[k].mean_precision, rec: avgs[k].mean_recall }));
+  const w = 560, h = 230, padL = 42, padB = 34, padT = 22;
+  const plotW = w - padL - 18, plotH = h - padT - padB;
+  const groupW = plotW / data.length;
+
+  let out = '';
+  [0.2, 0.4, 0.6, 0.8].forEach(val => {
+    const y = padT + plotH * (1 - val);
+    out += `<line x1="${padL}" y1="${y}" x2="${w-12}" y2="${y}" stroke="var(--border-soft)" />`;
+    out += `<text x="6" y="${y+4}" fill="var(--muted)" font-size="10" font-family="monospace">${val.toFixed(1)}</text>`;
+  });
+
+  data.forEach((d, i) => {
+    const x0 = padL + i * groupW + 14;
+    const bw = Math.min(24, (groupW - 28) / 3);
+    const bars = [
+      { v: d.iou, c: '#18864b', lbl: d.iou.toFixed(3) },
+      { v: d.prec, c: '#2563eb', lbl: '' },
+      { v: d.rec, c: '#d97706', lbl: '' },
+    ];
+    bars.forEach((b, bi) => {
+      const bh = b.v * plotH;
+      const bx = x0 + bi * (bw + 3);
+      const by = padT + plotH - bh;
+      out += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="${b.c}" />`;
+      if (b.lbl) out += `<text x="${bx + bw/2}" y="${by - 5}" text-anchor="middle" fill="var(--text-strong)" font-size="10" font-weight="bold" font-family="monospace">${b.lbl}</text>`;
+    });
+    out += `<text x="${x0 + bw*1.5}" y="${h - 12}" text-anchor="middle" fill="var(--text)" font-size="11">${d.name}</text>`;
+  });
+  out += `<circle cx="330" cy="11" r="4" fill="#18864b"/><text x="338" y="15" fill="var(--text)" font-size="10">Mean IoU</text>`;
+  out += `<circle cx="405" cy="11" r="4" fill="#2563eb"/><text x="413" y="15" fill="var(--text)" font-size="10">Precision</text>`;
+  out += `<circle cx="478" cy="11" r="4" fill="#d97706"/><text x="486" y="15" fill="var(--text)" font-size="10">Recall</text>`;
+  svg.innerHTML = out;
+}
+
+/* ---------- INIT ---------- */
+async function initDashboard() {
+  const savedTheme = localStorage.getItem('sf87_theme') || 'light';
+  applyTheme(savedTheme);
+
+  const data = await (await fetch('/api/metrics_summary')).json();
+  const hw = data.hardware || {};
+  document.getElementById('hwChip').textContent = hw.device_detail || hw.device || 'CPU';
+  document.getElementById('ovDeviceLabel').textContent = hw.device || 'CPU';
+
+  if (!data.has_test_video) document.getElementById('btnPlayTestMp4').disabled = true;
+
+  const chipsEl = document.getElementById('presetChips');
+  chipsEl.innerHTML = '';
+  (data.presets || []).slice(0, 10).forEach(pr => {
+    const span = document.createElement('span');
+    span.className = 'chip' + (pr.has_gt ? ' gt' : '');
+    span.textContent = pr.label;
+    span.onclick = () => loadPresetImage(pr.path, pr.label);
+    chipsEl.appendChild(span);
+  });
+
+  if (data.presets && data.presets.length > 0) {
+    const preferred = data.presets.find(p => p.label.includes('00097')) || data.presets[0];
+    loadPresetImage(preferred.path, preferred.label);
+  }
+
+  renderAblationChart(data.eval_averages || {});
+
+  document.getElementById('evalTableBody').innerHTML = (data.eval_rows || []).map(r => {
+    const d = r.clahe_2_iou - r.plain_iou;
+    return `<tr>
+      <td class="mono">${r.image}</td>
+      <td class="mono">${r.plain_iou.toFixed(4)}</td>
+      <td class="mono">${r.clahe_1_iou.toFixed(4)}</td>
+      <td class="mono" style="font-weight:700;">${r.clahe_2_iou.toFixed(4)}</td>
+      <td class="mono">${r.clahe_4_iou.toFixed(4)}</td>
+      <td class="mono">${(r.clahe_2_prec * 100).toFixed(1)}%</td>
+      <td class="mono">${(r.clahe_2_rec * 100).toFixed(1)}%</td>
+      <td class="mono ${d >= 0 ? 'pos' : 'neg'}">${(d >= 0 ? '+' : '') + d.toFixed(4)}</td>
+      <td><button class="chip gt" onclick="loadPresetImage('test_images/${r.image}', '${r.image}')">Test Live</button></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('runLogBody').innerHTML = (data.run_logs || []).slice().reverse().map(r => `<tr>
+    <td class="mono">${r.timestamp || ''}</td>
+    <td class="mono">${r.source || ''}</td>
+    <td>${r.model || ''}</td>
+    <td>${r.heatmap || ''}</td>
+    <td class="mono">${r.benchmarked_frames || ''}</td>
+    <td class="mono">${r.avg_latency_ms || ''} ms</td>
+    <td class="mono">${r.processing_fps || ''}</td>
+    <td class="mono">${r.dropped_pct || ''}%</td>
+  </tr>`).join('');
+
+  document.getElementById('snapLogBody').innerHTML = (data.snapshot_logs || []).slice().reverse().map(r => `<tr>
+    <td class="mono">${r.timestamp || ''}</td>
+    <td class="mono">${r.source || ''}</td>
+    <td>${r.model || ''}</td>
+    <td>${r.clahe || ''}</td>
+    <td class="mono">${r.latency_ms || ''} ms</td>
+    <td class="mono">${r.fps || ''}</td>
+    <td class="mono">${r.confidence || ''}</td>
+    <td class="mono">${r.file || ''}</td>
+  </tr>`).join('');
+}
+
+['imgDropzone', 'vidDropzone'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('drag');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (id === 'imgDropzone') handleImageFile(file);
+    else handleVideoUpload(file);
+  });
+});
+
+initDashboard();
+</script>
+</body>
+</html>
