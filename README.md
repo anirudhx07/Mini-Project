@@ -722,6 +722,14 @@ SkyForge software, firmware, and mechanical models are developed as an academic 
 
 ---
 
+
+### Documentation Testing
+
+To run the automated test suite from the project root:
+
+```bash
+python -m pytest -v
+```
 <div align="center">
 
 **SKYFORGE — BEYOND FLIGHT. INTO INTELLIGENT VISION.**
