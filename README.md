@@ -46,7 +46,7 @@ Rather than placing computationally heavy vision workloads directly onto resourc
 
 ## 📑 Table of Contents
 
-- [1. Visual Identity & Palette](#1-visual-identity)
+- [1. Visual Identity](#-1-visual-identity)
 - [2. Project Overview](#-2-project-overview)
 - [3. Problem Statement](#-3-problem-statement)
 - [4. Project Objectives](#-4-project-objectives)
@@ -120,7 +120,7 @@ Camouflaged targets deceive conventional human visual observation and baseline t
   [Homogeneous Soil Gradients]    <=====>  [Subtle Texture Variance Disparity]
 ```
 
-### Key Engineering Challenges:
+### Key Engineering Challenges
 1. **Low Sensor Payload Limits:** Tiny drones cannot carry heavy gimbal-stabilized cameras. Frames exhibit motion blur, vibration, and rolling-shutter artifacts.
 2. **Subtle Gradient Disparity:** Unlike standard object detection (which identifies high-contrast boundaries), camouflaged object detection (COD) must detect anomalous texture breaks where edge transitions are deliberately masked.
 3. **Bandwidth & Latency:** Real-time feedback requires low-latency video streaming over standard 2.4 GHz Wi-Fi without degrading motor telemetry.
@@ -229,7 +229,7 @@ graph TD
     class BUF,PRE,DET,COD,HOG,COMP,DISP gBox;
 ```
 
-### Component Responsibilities:
+### Component Responsibilities
 - **ESP32 Microcontroller:** Executes the sensor fusion loop (400 kHz I2C), PID stabilization equations, and packetizes video data via DMA.
 - **Camera Module:** Captures terrain frames at QVGA (320×240) / VGA (640×480) resolution.
 - **MPU6050 IMU:** Samples angular velocities and linear accelerations across 3 axes.
@@ -332,7 +332,7 @@ The repository preserves the original, verified 3D models:
   <img src="assets/images/pipeline-overview.svg" alt="SkyForge Computer Vision and ML Pipeline" width="100%"/>
 </div>
 
-### End-to-End 10-Stage Pipeline:
+### End-to-End 10-Stage Pipeline
 
 1. **Optical Capture:** Drone CMOS sensor acquires terrain image frames (QVGA 320×240 / VGA 640×480).
 2. **DMA Packetization:** Microcontroller compresses and packetizes frames into UDP/TCP datagrams.
@@ -358,7 +358,7 @@ The repository preserves the original, verified 3D models:
 +------------------------------------------------------------------------------------+
 ```
 
-### Computer Vision Paradigms Defined:
+### Computer Vision Paradigms
 - **Image Classification:** Categorizes the dominant subject of an entire image (e.g., "Terrain" vs. "Anomaly").
 - **Object Detection:** Localizes discrete objects using rectangular bounding boxes and category labels.
 - **Semantic Segmentation:** Classifies every pixel into background or foreground mask categories.
@@ -390,7 +390,7 @@ flowchart TD
     style ARCH fill:#061A40,stroke:#4CC9F0,stroke-width:2px,color:#F8FBFF
 ```
 
-### Operational Differences:
+### Operational Differences
 - **Plan A (Camouflaged Object Detection):** Evaluates fine pixel-level texture gradients. Outputs segmentation masks, anomaly bounding boxes, and confidence heatmaps.
 - **Plan B (Person Detection & Tracking):** Uses the exact same camera, Wi-Fi link, and OpenCV preprocessor, but routes features to a robust human detector (`vision/detection/person_detector.py`) with multi-frame tracking (`vision/tracking/tracker.py`).
 
@@ -611,7 +611,7 @@ python scripts/run_ground_station.py --mode plan_b --source "http://192.168.1.15
 python scripts/benchmark_pipeline.py
 ```
 
-### Operational Flight Workflow:
+### Operational Flight Workflow
 1. **Mechanical Inspection:** Inspect frame arms and motor bushings. Verify all wiring is secure.
 2. **Bench Interlock Check:** Power the drone **without propellers installed**.
 3. **Sensor Verification:** Confirm MPU6050 I2C data responds cleanly on the serial monitor.
@@ -702,7 +702,7 @@ Week 8 (Nov 30-Dec 06) : [ ] Final Multi-Target Demonstrations & Academic Defens
 
 Contributions to SkyForge are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening pull requests.
 
-### Pull Request Standards:
+### Pull Request Standards
 1. Ensure all new vision functions include comprehensive unit tests under `tests/`.
 2. Adhere to PlatformIO conventions for embedded C++ and PEP 8 for Python modules.
 3. Never commit synthetic benchmark claims or sensitive wireless credentials.
